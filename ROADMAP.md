@@ -1,0 +1,1361 @@
+# App Calculadora de Precios (nombre temporal)
+
+**Estado:** Planeación (plan técnico v1 + v1.x + v2, con decisiones ya tomadas)
+
+**Nivel de dificultad:** Intermedio-bajo (subió de "Bajo" al incluir gastos fijos, conversiones, unidad de venta, respaldo y arquitectura lista para nube)  
+**Duración estimada:** v1 ~96–129 h · v1.x por funciones (ver [Roadmap](#15-roadmap-y-estimación)) · v2 ~76–106 h (mucho después)  
+**Desarrollo actual:** 0%  
+**Última actualización del plan:** 2026-10-06
+
+> **Alcance de trabajo actual:** primero se hace **v1** (local, sin login). La v2 (nube/suscripción) se menciona solo para dejar el diseño listo y escalable; pagos, fiscal y publicación en tiendas se verán después de v1.
+
+---
+
+## Índice
+
+1. [Descripción](#1-descripción)
+2. [Decisiones tomadas](#2-decisiones-tomadas)
+3. [Principios de arquitectura (reglas no negociables)](#3-principios-de-arquitectura-reglas-no-negociables)
+4. [Alcance por versión](#4-alcance-por-versión)
+5. [Funcionalidades](#5-funcionalidades)
+6. [Modelo de cálculo](#6-modelo-de-cálculo)
+7. [Arquitectura sugerida y por qué](#7-arquitectura-sugerida-y-por-qué)
+8. [Comparación con la app Tienda](#8-comparación-con-la-app-tienda)
+9. [Stack tecnológico](#9-stack-tecnológico)
+10. [Estructura del repositorio](#10-estructura-del-repositorio)
+11. [Contrato por vista](#11-contrato-por-vista)
+12. [Modelo de datos y respaldo](#12-modelo-de-datos-y-respaldo)
+13. [v2: nube, suscripción VIP y escalabilidad](#13-v2-nube-suscripción-vip-y-escalabilidad)
+14. [Vistas y diseño sugerido](#14-vistas-y-diseño-sugerido)
+15. [Roadmap y estimación](#15-roadmap-y-estimación)
+16. [Investigaciones necesarias](#16-investigaciones-necesarias)
+17. [Preguntas abiertas y notas para agentes](#17-preguntas-abiertas-y-notas-para-agentes)
+18. [Riesgos](#18-riesgos)
+19. [Viabilidad de mercado](#19-viabilidad-de-mercado)
+20. [Ideas para evaluar después](#20-ideas-para-evaluar-después)
+
+---
+
+## 1. Descripción
+
+App que ayuda a calcular el precio de venta de productos caseros (pasteles, comida, manualidades, etc.). El usuario ingresa la receta con cantidades y precios de cada ingrediente, y la app sugiere un precio justo de venta, ya sea para vender el producto entero o por piezas.
+
+Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + merma + empaque**, con captura rápida (los ingredientes se crean desde la receta), conversiones automáticas (incluido "huevo por kilo → costo por pieza"), en español de México y con recálculo automático cuando cambia el precio de un insumo.
+
+---
+
+## 2. Decisiones tomadas
+
+| # | Decisión | Detalle |
+|---|---|---|
+| D1 | **Solo markup** en v1 | "Ganancia sobre el costo": costo $100 y ganancia 20% → precio **$120**. Sin interruptor de "margen sobre precio" |
+| D2 | **Cálculos de dinero siempre en BACK** | La UI solo hace cálculos de *presentación* (ver §3) |
+| D3 | **Expo + expo-sqlite + Drizzle ORM** | La librería más usada y oficial en Expo para datos locales (ver §9) |
+| D4 | **Arquitectura hexagonal ligera** | `ApiClient` (puerto) + adaptadores `Local` (v1) / `Http` (v2) + carpeta `core` + repositorios (ver §7) |
+| D5 | **Los datos se piden por vista** | Contrato por pantalla, paginación por cursor, sin cargar todo al iniciar (ver §11) |
+| D6 | **v1 100% local, sin login** | SQLite, funciona offline, sin cuenta |
+| D7 | **La nube (v2) es solo para suscriptores (VIP)** | Cobro con **Google Play**; cuenta de usuario solo al activar la nube (ver §13) |
+| D8 | **Offline-first también en v2** | El SQLite local nunca desaparece; la nube se suma encima como respaldo/sync |
+| D9 | **El stock de ingredientes no es función central** | Se prefieren *registro de compras*, *lista de compras* y *plan de producción* (ver §5 y §13.2) |
+| D10 | **La calculadora básica siempre es gratis** | Es el gancho de adquisición; lo VIP son extras |
+| D11 | **Respaldo = exportar/importar el archivo `.db` de SQLite directamente** | Mismo sistema que la app Tienda; incluido en v1 (ver §12.2) |
+| D12 | **Unidad de venta: entero o por piezas** | El usuario elige; si es por piezas, la app usa las piezas que rinde la receta (D25) y sugiere precio por pieza (ver §6.2) |
+| D13 | **Redondeo siempre hacia arriba, por tramos, sobre el precio de lo que se vende** | Configurable en Ajustes (ver §6.3). Se costea con el **último precio de compra** del ingrediente |
+| D14 | **Ingredientes semilla sin precio** | Solo nombre, categoría, unidad y densidad; el precio lo captura el usuario al usarlo por primera vez (ver §12.3) |
+| D15 | **v1 como un solo proyecto Expo (sin monorepo)** | Carpetas `src/core`, `src/contract`, etc. con regla ESLint; se extraen a paquetes cuando exista el servidor (ver §10) |
+| D16 | **Pruebas hechas por el propio desarrollador; sin analítica por ahora** | No hay pruebas con usuarias reales ni analítica en v1. Por eso los tests automáticos del motor son esenciales (ver §6.5) |
+| D17 | **Botón Compartir + foto opcional del producto** (v1.x) | La foto se guarda dentro de SQLite (reducida) para viajar en el respaldo `.db` (ver §5 y §12) |
+| D18 | **Plan de producción** (v1.x) | "Voy a hacer N: ¿qué ingredientes y cuántos paquetes necesito?" (ver §5) |
+| D19 | **Sub-recetas después de v1** (v1.x o posterior) | ~12–18 h; migración sencilla (una columna en `recipe_items`). Las **variantes** no se incluyen; hay una nota para agentes (ver §5 y §17) |
+| D20 | **Dinero en BD como entero en centavos** | `precio_compra`, montos de gastos, etc. se guardan en centavos (`INTEGER`); la precisión decimal (4–6 decimales) solo existe en memoria dentro de `core` (ver §6.1) |
+| D21 | **SDK de Expo fijado + dev build, nunca Expo Go de la tienda** | Evita el error "proyecto incompatible con esta versión de Expo Go". Política completa en §9.1 |
+| D22 | **Los ingredientes se crean desde la receta y se guardan en la BD al agregarse** | Solo se pide lo indispensable: **nombre + presentación (cantidad y unidad) + precio** (el precio puede quedar pendiente). Lo demás se infiere o se pregunta solo si hace falta (ver §5.1) |
+| D23 | **Gastos fijos sencillos, con dos modos a elegir** | **% sobre el costo de ingredientes** (por defecto, 10%) o **monto fijo por lote** ($). Valor por defecto en Ajustes y cambio opcional por receta. Sin tabla de gastos mensuales ni horas productivas (ver §6.1) |
+| D24 | **Sin mano de obra** | El trabajo se paga con la ganancia (markup). Por eso la ganancia por defecto es más alta: chips 50 / 100 / 150 / 200 %, por defecto **100%** (ver §6.1) |
+| D25 | **Un solo concepto de rendimiento: "piezas o porciones"** | La receta guarda cuántas piezas rinde (ej. pastel = 12). Ese número se usa en el modo "Por piezas"; no hay un segundo campo de piezas de venta |
+| D26 | **Ingredientes comprados por kilo y usados por pieza: la app estima** | Ej. huevo: el usuario registra "1 kg = $48"; la app estima **≈ 16 piezas por kilo** (dato de la semilla) y calcula **≈ $3.00 por pieza**. El usuario no pesa nada; puede ajustar la estimación si quiere (ver §6.1) |
+| D27 | **Misma estética e íconos que la app Tienda** | Tokens de Tienda (primario azul `#0088ff`, fondo `#F5F5F5`, tarjetas blancas, títulos en negrita) en `src/ui/theme.ts`; íconos `lucide-react-native`. Reemplaza la paleta terracota original de §14.1. Las pestañas no usan el efecto *ripple* de Android (2026-10-08) |
+
+---
+
+## 3. Principios de arquitectura (reglas no negociables)
+
+| # | Regla | Implicación práctica |
+|---|---|---|
+| R1 | **v1 persiste en SQLite**; **v2 persiste en la nube** (backend propio, solo suscriptores) | El diseño de datos y el contrato son idénticos en ambas versiones. Migrar a nube = cambiar/añadir un adaptador, no reescribir pantallas |
+| R2 | **Los datos se piden por vista**, nunca todo al iniciar | Cada pantalla tiene su función/endpoint; listas paginadas por cursor; sin "store global" con toda la base |
+| R3 | **El dinero se calcula siempre en BACK**; la UI solo recibe datos y pinta | Ver tabla de abajo |
+| R4 | **Escalabilidad desde el día 1** | IDs generados en cliente (UUIDv7), columnas de sync, migraciones versionadas, contrato validado con esquemas |
+
+### R3 en detalle: qué puede y qué no puede hacer la UI
+
+La línea se traza por **qué tipo de número es**, no por qué tan simple es la operación.
+
+| ✅ La UI SÍ puede (presentación) | ❌ La UI NO puede (todo dinero que se muestra o se guarda) |
+|---|---|
+| Dar formato (`$1,250.00`, `250 g`) con `Intl.NumberFormat('es-MX')` | Costo de una línea, subtotales y totales |
+| Contar ("5 ingredientes") | Precio sugerido, precio por pieza, ganancia, porcentajes de ganancia |
+| Botones +/− (cambiar el número de porciones o de piezas) | Conversión de unidades (taza→g, kg→g) |
+| Ordenar, filtrar, mostrar/ocultar | Redondeo comercial |
+| Convertir el texto del teclado a número y validar campos vacíos | Recálculo al cambiar un precio de ingrediente; cantidades y paquetes del plan de producción |
+
+**Regla práctica:** *si es dinero que se muestra o se guarda, lo calcula BACK; si es solo presentación, puede hacerlo la UI.*
+
+**Por qué esta regla:**
+1. Lo "sencillo" no se queda sencillo: `cantidad × precio` pronto incluye merma, conversión y redondeo, y la fórmula acaba en dos sitios.
+2. Si la UI y el cálculo guardado difieren por un centavo, el usuario pierde confianza en una app de dinero.
+3. Los decimales flotantes fallan (`0.1 + 0.2 = 0.30000000000000004`).
+4. En v1 cumplirla no cuesta nada: el "BACK" local responde en milisegundos y no hay red.
+
+Se refuerza con una regla de ESLint (`no-restricted-imports`) para que la UI no importe el motor de cálculo.
+
+### El punto delicado: R3 en la v1 (sin servidor todavía)
+
+En v1 no hay servidor, pero R3 se cumple igual con un **"backend embebido"**:
+
+- Toda la lógica (cálculo, validación, reglas) vive en la carpeta `core`, que **no depende de React ni de la UI**.
+- En v1, la app la ejecuta en proceso detrás de la interfaz `ApiClient` (adaptador **Local** → SQLite).
+- En v2, el **mismo `core`** corre en el servidor y la app usa el adaptador **HTTP**.
+- La UI solo conoce `ApiClient` y los DTOs. No sabe (ni le importa) si responde SQLite local o un servidor.
+
+---
+
+## 4. Alcance por versión
+
+### v1 — MVP local (SQLite, sin login, gratis)
+- Recetas, ingredientes (catálogo propio, **creados desde la receta**), costo por ingrediente, costo total, piezas o porciones que rinde.
+- **Unidad de venta:** vender entero o por piezas (usa las piezas de la receta y sugiere precio por pieza).
+- Gastos fijos (% del costo o monto fijo), merma, empaque. **Sin mano de obra** (D24).
+- Precio sugerido con **markup**, **redondeo hacia arriba por tramos**.
+- Historial de precios de ingredientes y **recálculo automático** de recetas afectadas.
+- Conversiones de unidades (kg↔g, l↔ml, taza/cda/cdita↔g/ml con densidad por ingrediente, **kg↔pieza con piezas por kilo estimadas**, ej. huevo).
+- **Ingredientes sugeridos (semilla) sin precio**; aviso de "falta precio" mientras un ingrediente no tenga precio.
+- **Exportar / importar respaldo** (archivo `.db`).
+- Ajustes: nombre del negocio, ganancia (markup) por defecto, redondeo, gastos fijos por defecto (% o monto), piezas por defecto, moneda (MXN), tema.
+- Funciona 100% offline.
+
+### v1.x — Mejoras sin servidor (por funciones, sin orden fijo)
+- **Compartir** (imagen con precio) + **foto opcional del producto**.
+- **Plan de producción** de una receta ("voy a hacer N").
+- Duplicar receta, categorías, favoritos.
+- Lista de compras con varias recetas.
+- Sub-recetas (después de evaluar).
+
+### v2 — Nube y suscripción VIP (mucho después)
+- **Gratis:** todo lo de v1.
+- **VIP (suscripción por Google Play):** respaldo y sincronización en la nube, multidispositivo, y extras (ver §13.2).
+- Cuenta de usuario **solo al activar la nube**; backend propio.
+- Posible versión web ligera e iOS más adelante.
+
+---
+
+## 5. Funcionalidades
+
+**Base (del plan original):**
+- **Crear receta:** nombre del producto, lista de ingredientes (nombre, cantidad, precio unitario)
+- **Costo por ingrediente:** cálculo automático (cantidad × precio unitario)
+- **Costo total:** suma de todos los ingredientes
+- **Sugerencia de precio:** ganancia sobre el costo configurable (ej. 50%, 100%, 150%, 200%)
+- **Precio por pieza:** dividir el costo total entre las N piezas o porciones que rinde (ej. 12 rebanadas)
+- **Historial de recetas:** guardar recetas creadas para reutilizarlas
+- **Múltiples productos:** pasteles, galletas, bebidas, comida, etc.
+
+**Ampliadas (diferenciadores):**
+- **Catálogo de ingredientes reutilizable:** se captura "Harina, 1 kg, $22" una vez (desde la propia receta) y se usa en N recetas.
+- **Merma (%)** por ingrediente (cáscaras, desperdicio), opcional.
+- **Gastos fijos sencillos** (luz, gas, etc.): el usuario elige **% sobre el costo de ingredientes** o **monto fijo por lote**; sin cálculos mensuales.
+- **Empaque** como línea de costo.
+- **Unidad de venta (entero o por piezas):** si se vende entero, la app calcula el precio sugerido del lote; si se vende por piezas, usa las piezas que rinde la receta y sugiere el precio por pieza.
+- **Escenarios de precio:** mover la ganancia y ver al instante precio, ganancia por pieza y por lote.
+- **Recálculo automático** al cambiar un precio de ingrediente + aviso de impacto ("esto afecta 7 recetas").
+- **Redondeo comercial** hacia arriba por tramos.
+- **Comisión de plataformas / IVA** opcionales.
+- **Ingredientes sugeridos** sin precio y aviso de precio pendiente.
+- **Respaldo:** exportar e importar el archivo de datos.
+
+### 5.1 Crear ingredientes desde la receta (D22)
+
+Al agregar un ingrediente que no existe, se crea **ahí mismo** y se **guarda en la base de datos en ese momento** (`api.saveIngredient`), aunque luego la receta se descarte; así queda disponible para otras recetas.
+
+**Qué datos son realmente necesarios:**
+
+| Dato | ¿Se pide? | Por qué |
+|---|---|---|
+| **Nombre** | ✅ Obligatorio | Identificarlo. Si coincide con un sugerido (semilla), se toman sus datos (categoría, densidad, piezas por kilo) |
+| **Presentación** (cantidad + unidad, ej. 1 kg, 225 g, 12 pza) | ✅ Obligatorio | Sin esto no se puede calcular el costo por gramo/ml/pieza |
+| **Precio** | ✅ Se pide, pero **puede quedar pendiente** ("Ahora no") | Si falta, la receta muestra "falta precio" y costo incompleto |
+| ¿Es empaque? | ❌ Se infiere | Es empaque si se agregó desde la sección "Empaque" de la receta |
+| Categoría | ❌ Opcional | Se toma de la semilla o queda "Sin categoría"; editable en el detalle |
+| Merma % | ❌ Opcional (0 por defecto) | Solo en "Más opciones" o en el detalle |
+| Densidad (g/ml) | ❌ Solo si hace falta | Se pregunta **una vez** si la receta usa tazas/cucharadas y el ingrediente se compra por peso (o al revés) y no hay dato de semilla: "¿Cuánto pesa aprox. 1 taza de X?" |
+| Piezas por kilo | ❌ Solo si hace falta | Se toma de la semilla (huevo ≈ 16). Si no hay dato y la receta lo usa por pieza, se pregunta una vez: "¿Cuántas piezas trae aprox. un kilo?" |
+
+- Si el nombre se parece a uno que ya existe, se avisa: "Ya tienes «Harina de trigo». ¿Usar ese?".
+
+**Plan de producción (v1.x):** el usuario indica cuántas unidades va a hacer (ej. 2 pasteles) y la app calcula, por ingrediente, cuánto necesita, cuántos paquetes comprar y cuánto sobra. Las cantidades se **suman antes de redondear** y se redondean hacia arriba a la presentación comercial. Ejemplo con 2 pasteles:
+
+| Ingrediente | Necesitas | Presentación | Compras | Sobra |
+|---|---|---|---|---|
+| Harina | 500 g (250 × 2) | 1 kg | **1** paquete | 500 g |
+| Azúcar | 400 g | 1 kg | **1** bolsa | 600 g |
+| Huevo | 8 pzas | caja de 12 | **1** caja | 4 pzas |
+| Mantequilla | 450 g | barra de 225 g | **2** barras | 0 |
+
+> **Importante:** el **precio del producto** sigue costeándose por **consumo proporcional** (250 g de harina = $5.50, no el paquete de $22). Lo de comprar paquetes completos es otro dato: "cuánto dinero necesito llevar al súper". Con varias recetas, el mismo ingrediente se suma entre ellas antes de redondear (lista de compras, v1.x).
+
+**Compartir + foto del producto (v1.x):**
+- Foto **opcional** por receta (tomar foto o elegir de la galería); se reduce de tamaño al guardarla.
+- Botón **Compartir** en la pantalla Resultado: genera una **imagen** (ficha) con foto, nombre, precio y datos del negocio, y la envía por WhatsApp, redes u otras apps.
+- La ficha para clientes **no muestra costos ni ganancia** por defecto; el desglose de costos es una opción desactivada y marcada como "solo para ti".
+- Los números de la ficha los entrega BACK (`api.getShareCard`); la UI solo los pinta (R3).
+
+> ### 📌 NOTA PARA AGENTES — DECISIÓN PENDIENTE: ¿Variantes de receta?
+> Antes de implementar o de cerrar el modelo de recetas, **evalúa si agregar variantes de receta es buena idea** (ej. mismo pastel en tamaño chico/mediano/grande, o con sabores distintos).
+>
+> **Contexto actual:** las variantes **no** están en el alcance. Hoy se cubren parcialmente con (1) **duplicar receta**, (2) el **número de piezas / unidad de venta** y (3) a futuro un multiplicador de lote y el plan de producción. Las sub-recetas están pospuestas a v1.x (D19).
+>
+> **Preguntas a responder antes de decidir:**
+> 1. ¿Duplicar la receta resuelve el 90% de los casos reales, o el usuario se ve obligado a mantener N copias que se desactualizan cuando cambia un ingrediente?
+> 2. ¿Una variante es solo un **factor de escala** (×0.5, ×1, ×2) sobre la misma receta, o puede tener **ingredientes distintos**? (lo primero es barato; lo segundo se parece mucho a las sub-recetas)
+> 3. ¿Cómo afecta al modelo (`recipe_variants`?), al contrato (`previewPricing` con `varianteId`), a las vistas (selector de variante en Resultado, en Home y en Compartir) y al plan de producción?
+> 4. ¿Se rompe la regla de simplicidad de la v1 o el costo de mantenimiento supera el beneficio? ¿Conviene decidirlo **después** de usar la app con recetas reales?
+>
+> **Recomendación actual (puede cambiar):** no incluir variantes en v1; reevaluar tras usar la v1 con recetas reales. Si se hacen, empezar por la opción barata (factor de escala) y solo después considerar ingredientes distintos junto con sub-recetas.
+
+---
+
+## 6. Modelo de cálculo
+
+> Todo esto se implementa **una sola vez** en `src/core` (BACK). La UI no replica estas fórmulas.
+
+### 6.1 Reglas numéricas y fórmulas
+- Dinero con librería decimal (`decimal.js` o `big.js`), **nunca** `number` flotante.
+- Cantidades siempre se convierten a **unidad base** (g, ml, pza) antes de calcular. Entre tipos distintos: masa↔volumen con `densidad_g_ml`; masa↔pieza con `piezas_por_kg` (1 pza = 1000 / piezas_por_kg g). Volumen↔pieza no se admite ("unidad no compatible").
+- Se mantiene precisión interna (4–6 decimales) y se **redondea solo al final** (resultado mostrado).
+- Dinero guardado en BD como **entero en centavos** (D20); nunca como float. Porcentajes guardados como string decimal (`"60"`, `"12.5"`).
+- Se costea con el **último precio de compra** del ingrediente; el historial es de consulta.
+- Si a un ingrediente le **falta el precio**, el cálculo devuelve el costo parcial con `completo: false` y la lista de ingredientes sin precio.
+
+```
+costo_por_unidad_base   = precio_compra / cantidad_presentacion_en_base
+                          (ej. harina 1 kg a $22  →  $22 / 1000 g = $0.022 / g)
+
+Comprado por kilo, usado por pieza (D26):
+  costo_por_pieza_ing   = (precio_compra / kg_presentacion) / piezas_por_kg
+                          (ej. huevo 1 kg a $48, ≈16 pzas/kg  →  $48 / 16 = $3.00 por pieza)
+
+costo_linea             = cantidad_usada_en_base × costo_por_unidad_base / (1 − merma%)
+
+costo_ingredientes      = Σ costo_linea  de las líneas que NO son empaque (es_empaque = false)
+costo_empaque           = Σ costo_linea  de las líneas que SÍ son empaque (es_empaque = true)
+
+costo_gastos_fijos (D23), según el modo elegido:
+  modo "porcentaje"     = costo_ingredientes × gastos_fijos_pct      (ej. $180 × 10% = $18)
+  modo "monto"          = gastos_fijos_monto (fijo por lote)          (ej. $20)
+
+COSTO_TOTAL (lote)      = costo_ingredientes + costo_gastos_fijos + costo_empaque
+costo_por_pieza         = COSTO_TOTAL / piezas            (piezas = lo que rinde la receta, D25)
+
+(Sin mano de obra, D24: el trabajo se paga con la ganancia.)
+
+Precio sugerido (markup sobre el costo):
+  P = COSTO_TOTAL × (1 + ganancia%)         ej. C=100, ganancia 100% → P=200
+
+Con comisión de plataforma c (% del precio que se queda la plataforma):
+  P = COSTO_TOTAL × (1 + ganancia%) / (1 − c)
+Con IVA opcional i:
+  P_final = P × (1 + i)
+```
+
+**Orden de las operaciones (propuesta; validar el IVA con un contador, §16):**
+1. Costo → 2. markup → 3. comisión → 4. IVA → 5. **redondeo al final**, sobre el precio que paga el cliente (para que el precio mostrado siempre sea "redondo").
+- Ganancia real tras redondear: `ganancia = P_redondeado / (1 + i) × (1 − c) − COSTO_TOTAL`.
+
+**Validaciones del motor (BACK rechaza con `fieldErrors`):**
+- `0 ≤ merma% < 100` (recomendado tope de 90%) · `0 ≤ comisión% < 100` · `IVA% ≥ 0` · `ganancia% ≥ 0`.
+- `gastos_fijos_pct ≥ 0` · `gastos_fijos_monto ≥ 0` · `piezas_por_kg > 0` (si existe).
+- `piezas ≥ 1`, `cantidad > 0`, `cantidad_presentacion > 0`.
+
+**Ganancia por defecto (D24):** como el costo ya no incluye mano de obra, la ganancia tiene que pagar el trabajo. Chips **50 / 100 / 150 / 200 %** + personalizado; por defecto **100%** (cobrar el doble de lo que cuesta). *Validar estos valores en la investigación de competidores y hábitos de precio (§16).*
+
+### 6.2 Unidad de venta
+
+| Modo | Cálculo | Resultado |
+|---|---|---|
+| **Entero** | `P = COSTO_TOTAL × (1 + ganancia%)` → se redondea → **precio del lote** | Un solo precio |
+| **Por piezas** (N piezas) | `P_pieza = (COSTO_TOTAL / N) × (1 + ganancia%)` → se redondea **por pieza** | Precio por pieza y total = N × precio redondeado |
+
+- N = las **piezas o porciones** que rinde la receta (D25). Si en Resultado se cambia (ej. cortar 16 en vez de 12), al guardar se actualiza ese mismo dato de la receta; no existe un segundo campo.
+- Cada modo puede tener su propia ganancia y empaque extra (ej. cajita por pieza); se guardan en `recipes` como `ganancia_entero_pct`, `ganancia_piezas_pct` y `empaque_extra_pieza` (ver §12.1). En modo piezas: `costo_pieza = COSTO_TOTAL / N + empaque_extra_pieza`.
+- La app siempre muestra la **ganancia real** tras el redondeo.
+
+### 6.3 Redondeo
+- **Siempre hacia arriba** por defecto (para no perder margen), aplicado al **precio de lo que se vende** (la pieza o el entero), nunca al costo.
+- **Automático por tramos** (valor por defecto, ajustable en Ajustes), según el precio antes de redondear:
+
+| Precio antes de redondear | Se redondea hacia arriba a |
+|---|---|
+| `p < $50` | $1 |
+| `$50 ≤ p < $500` | $5 |
+| `p ≥ $500` | $10 |
+
+- Los límites son **intervalos semiabiertos**: $50.00 exacto cae en el tramo de $5; $500.00 exacto cae en el de $10. Si el precio ya es múltiplo del tramo, no se mueve ($500 → $500).
+- Los tramos se guardan en Ajustes (`settings.redondeo_tramos_json`) para poder editarlos; el valor por defecto es la tabla de arriba.
+- Otras opciones: fijo ($1, $5, $10, $0.50), "al más cercano" o "sin redondeo".
+
+### 6.4 Ejemplo (pastel, rinde 12 piezas)
+Ingredientes $180 + gastos fijos 10% de ingredientes $18 + empaque $25 = **COSTO_TOTAL $223**. Ganancia 150%:
+
+- **Entero:** $223 × 2.50 = $557.50 → **$560** (tramo $10, porque $557.50 ≥ $500). Ganancia: $337 (151.1% sobre el costo).
+- **Por piezas (12):** $223 / 12 = $18.58 × 2.50 = $46.46 → **$47 por pieza** (tramo $1). Las 12 piezas suman **$564**; ganancia $341 (152.9% sobre el costo). Que sumen un poco más que el entero es normal: vender por rebanada suele cotizarse algo más alto.
+- **Con gastos fijos en modo monto** ($20 por lote): COSTO_TOTAL = $180 + $20 + $25 = $225 → entero $562.50 → **$570**.
+
+> Este ejemplo es un **golden test** obligatorio (incluye el cruce de tramo en $500 y ambos modos de gastos fijos).
+
+> **Nota (D1):** se usa solo markup porque es como piensa la mayoría de quienes venden productos caseros: "si me costó 100 y quiero ganar 20%, lo vendo en 120". La otra forma (margen sobre precio: P = C / (1 − m)) daría $125 y no se ofrece. La pantalla Resultado puede mostrar, como dato informativo, qué parte del precio es ganancia (ej. $20 de $120 = 16.7%).
+
+### 6.5 Estrategia de pruebas
+Como las pruebas las hace el propio desarrollador (D16), los tests automáticos del motor son la red de seguridad:
+- **Golden tests (esenciales):** casos con respuesta conocida ("250 g de harina a $22/kg = $5.50"; el ejemplo de arriba; cada tramo de redondeo **y sus límites exactos** ($49.99, $50.00, $499.99, $500.00); ingredientes sin precio; empaque no contado dos veces; gastos fijos en modo % y en modo monto; huevo comprado por kilo y usado por pieza ($48/kg, 16 pzas/kg → 4 pzas = $12.00); validaciones de merma/comisión).
+- **Pruebas de migración (esenciales):** una base antigua con datos debe abrir y migrar sin perder nada tras una actualización; también al importar un respaldo de una versión anterior.
+  - `expo-sqlite` es nativo y **no corre en Node/Vitest**. Por eso las migraciones (los mismos archivos `.sql` que genera `drizzle-kit`) se prueban en Vitest sobre **`better-sqlite3`** (o `node:sqlite`), con bases de ejemplo guardadas en `tests/fixtures/`.
+  - Además, una prueba manual en el dispositivo antes de cada release: instalar la versión anterior, crear datos, actualizar y verificar.
+- **Pruebas por propiedades (opcionales):** reglas que siempre deben cumplirse (ej. g → kg → g devuelve lo mismo; el total es la suma de las partes), probadas con muchos valores aleatorios; solo para conversión de unidades.
+- Herramienta: Vitest sobre `src/core` (sin React) y sobre las migraciones con `better-sqlite3`.
+
+---
+
+## 7. Arquitectura sugerida y por qué
+
+### Estilo: arquitectura hexagonal (ports & adapters), versión ligera
+
+Es una arquitectura con nombre y autor: la propuso **Alistair Cockburn en 2005** y también se llama **Ports & Adapters** (puertos y adaptadores). Pertenece a la misma familia que **Clean Architecture** (Robert C. Martin) y **Onion Architecture** (Jeffrey Palermo): un núcleo con la lógica de negocio en el centro, y todo lo demás (UI, base de datos, servidor) conectado por los bordes.
+
+- **"Hexagonal"** es solo un dibujo: un núcleo con varios lados por donde entran y salen cosas. No significa que tenga seis partes.
+- **Puerto:** una interfaz que define qué se puede pedir. En este proyecto: `ApiClient` (y las interfaces de repositorio).
+- **Adaptador:** la implementación concreta de un puerto. En este proyecto: `LocalApiAdapter`, `HttpApiAdapter`, repositorios SQLite/Postgres.
+- **Regla de oro:** las dependencias apuntan hacia el centro. `core` no sabe nada de React ni de SQLite; son ellos los que lo conocen a él.
+
+**¿Popular o profesional?** Es profesional y estándar en backends empresariales; en el ecosistema React Native no es lo más común (lo habitual son carpetas por feature + hooks + React Query). Aquí se justifica por R1 y R3. Se usa una **versión ligera**: solo la ventanilla (`ApiClient`), la carpeta `core` y los repositorios; sin una clase o carpeta extra por cada caso de uso.
+
+### ¿Qué es `LocalApiAdapter`? (analogía del restaurante)
+
+- **La pantalla (UI)** es el mesero: toma pedidos y lleva platillos, no cocina.
+- **La cocina** es donde se calcula y se guardan/leen los datos.
+- **`ApiClient`** es la ventanilla por donde el mesero hace pedidos: una lista de lo que se puede pedir.
+- **Un adaptador** es la cocina concreta que atiende esa ventanilla.
+
+El mesero siempre pide igual; lo único que cambia es dónde está la cocina:
+
+- **`LocalApiAdapter` (v1):** la cocina está **dentro del teléfono**. Lee SQLite, calcula y responde.
+- **`HttpApiAdapter` (v2):** la cocina está **en un servidor**. Envía el pedido por internet y devuelve lo que responde.
+
+```ts
+// La ventanilla: lo único que la UI conoce
+interface ApiClient {
+  listRecipes(params): Promise<RecipeListPage>;
+  previewRecipe(draft): Promise<RecipePricing>;
+}
+
+// v1: cocina dentro del teléfono
+class LocalApiAdapter implements ApiClient {
+  async previewRecipe(draft) {
+    const ingredientes = await sqlite.getIngredients(draft.items);
+    return calcularPrecio(draft, ingredientes);   // fórmulas de src/core
+  }
+}
+
+// v2: cocina en el servidor
+class HttpApiAdapter implements ApiClient {
+  async previewRecipe(draft) {
+    return fetch(`${URL}/recipes/preview`, { method: "POST", body: JSON.stringify(draft) })
+      .then(r => r.json());
+  }
+}
+
+// En la pantalla (igual en v1 y v2):
+const resultado = await api.previewRecipe(draft);
+```
+
+Las pantallas **no cambian cuando llega la nube**; solo cambia qué adaptador se conecta. `calcularPrecio` vive en `core`, que más adelante también corre en el servidor.
+
+### Diagrama
+
+```
+┌──────────────────────────── APP MÓVIL (Expo / React Native) ────────────────────────────┐
+│  UI (screens, componentes)  — solo pinta                                                │
+│        │                                                                                 │
+│  Hooks por vista (TanStack Query)  — pide datos de SU vista, cachea, invalida           │
+│        │                                                                                 │
+│  ApiClient (interfaz)  ◄── contrato: DTOs + esquemas zod (src/contract)                 │
+│     ┌──┴───────────────────────────┐                                                    │
+│     │ v1: LocalApiAdapter          │ v2 (VIP): HttpApiAdapter ─────────┐                │
+│     │  (ejecuta core en proceso)   │  (fetch + JWT, solo suscriptores) │                │
+│     └──┬───────────────────────────┘                                   │                │
+│        │ core (servicios + motor de cálculo)                           │                │
+│        │ SqliteRepositories (expo-sqlite + Drizzle)                    │                │
+└────────┼────────────────────────────────────────────────────────────────┼────────────────┘
+         ▼                                                               ▼
+      SQLite local                                   ┌──────────── SERVIDOR (v2) ─────────────┐
+                                                     │ Fastify + zod (valida contrato)        │
+                                                     │ core (MISMO código: servicios+cálculo) │
+                                                     │ PostgresRepositories (Drizzle)         │
+                                                     └───────────────┬────────────────────────┘
+                                                                     ▼
+                                                                PostgreSQL
+```
+
+### Por qué esta arquitectura
+
+| Decisión | Razón |
+|---|---|
+| **`core` independiente de UI y de BD** (servicios + cálculo + interfaces de repositorio) | Cumple R3 y permite correr el mismo código en el teléfono (v1) y en el servidor (v2). Una sola fuente de verdad para las fórmulas |
+| **Adaptadores intercambiables (`Local` / `Http`)** detrás de `ApiClient` | Cumple R1: v1→v2 sin tocar pantallas. También permite mockear la API en pruebas |
+| **Contrato con esquemas zod** (`src/contract`) | Mismos tipos y validación en cliente y servidor; si un campo cambia, el compilador avisa en ambos lados |
+| **Funciones por vista** + **TanStack Query** | Cumple R2: cada pantalla pide lo suyo, con paginación por cursor y caché con invalidación |
+| **Función `preview` sin guardar** | Permite costo en vivo mientras se escribe la receta sin duplicar fórmulas en la UI (R3) |
+| **IDs UUIDv7 generados en cliente** | Crear recetas offline sin colisiones; indispensable para sincronizar en v2; ordenables por tiempo |
+| **Columnas de sync desde v1** (`updated_at`, `deleted_at`, `version`) | Evita una migración dolorosa más adelante; el borrado lógico permite sincronizar eliminaciones |
+| **Servidor propio (Fastify) en vez de BaaS puro** (v2) | Los cálculos deben vivir en BACK (R3). Con un BaaS (Supabase/Firebase) tendrías que meter la lógica en funciones/RPC y quedar atado al proveedor. Con servidor propio reutilizas `core` tal cual |
+| **PostgreSQL** (v2) | Dinero y relaciones encajan en relacional; escala bien y hay hosting barato/gratis para arrancar |
+
+### Qué NO se recomienda (y por qué)
+- **Calcular dinero en el componente "porque es solo una suma":** rompe R3 y obliga a mantener dos versiones de las fórmulas.
+- **Cargar todo al abrir la app en un store global (Redux/Zustand con toda la BD):** rompe R2 y no escala.
+- **AsyncStorage para datos de negocio:** sin consultas, sin migraciones, sin integridad. SQLite es lo correcto.
+- **Firebase/Supabase como "backend" único:** viable para auth/almacenamiento, pero la lógica de cálculo quedaría fragmentada.
+- **Identificar al suscriptor por ID de dispositivo:** ver §13.
+
+---
+
+## 8. Comparación con la app Tienda
+
+Revisado el código de `S:\PROYECTOS\Tienda\mitienda`: **ya sigue gran parte de esta filosofía**, sin ponerle nombre. Equivalencias:
+
+| En Tienda ya existe | En la calculadora se llama |
+|---|---|
+| `data/repositories/*.js` (SQL de lectura y guardado) | Repositorios SQLite (igual) |
+| `data/consultas/reportes.js`: la pantalla pide un período y SQLite suma y agrupa; el comentario de `cargarReportes` ("Devuelve: porDia, flujo, top…") | Un **contrato por vista** (el comentario *es* un contrato) |
+| `StoreContext` con `addSale`, `registrarAbono`… que calculan y guardan en una transacción | Servicios / casos de uso en `core` |
+| `armarBarras`, `ordenarTop` (funciones puras de presentación) | Lo que sí puede hacer la UI |
+| `cambios.js` + `consultaViva.js` (refrescar una pantalla al cambiar una tabla) | `invalidateQueries` de TanStack Query |
+| `newId`, borrado lógico `deleted_at`, nota de `cambios.js` sobre sync en V2 | Columnas de sync / UUID desde v1 |
+| Exportar/importar el archivo `.db` | Mismo sistema de respaldo (D11, ver §12.2) |
+
+La regla R3 ya se cumple en espíritu: los componentes llaman a `addSale` o `registrarAbono` y esas acciones hacen el cálculo.
+
+**Diferencias (lo que añade la calculadora):**
+
+1. **Falta la ventanilla (`ApiClient`).** En Tienda las pantallas importan directamente `cargarReportes` o `StoreContext`; para pasar a nube habría que tocar cada pantalla. En la calculadora se pone una capa en medio (`api.getReports()` en lugar de importar `cargarReportes`).
+2. **La lógica de negocio vive dentro de un componente de React** (`StoreContext`, que mezcla estado de pantalla con reglas como repartir abonos o devoluciones). En la calculadora las reglas irían en funciones puras en `core`, que se prueban sin React.
+3. **Catálogo en memoria.** Tienda carga productos, clientes y config al arrancar; la calculadora pide los ingredientes por vista (R2).
+4. Tienda es JavaScript y usa op-sqlite (por lo que dicen sus comentarios); la calculadora usa TypeScript + zod y expo-sqlite.
+
+**Reutilización posible:** los patrones de la capa de datos de Tienda (cola `persistir`, `cambios.js`, `ids.js`, estructura de migraciones, exportar/importar `.db`) se pueden portar casi igual; `db.js` habría que adaptarlo porque el driver es distinto (op-sqlite vs expo-sqlite). Decisión pendiente (P16).
+
+---
+
+## 9. Stack tecnológico
+
+### App móvil
+| Pieza | Elección | Por qué |
+|---|---|---|
+| Framework | **React Native + Expo** (dev build, no Expo Go) + **TypeScript estricto** | Multiplataforma, EAS Build/Update. Dev build también necesario para RevenueCat en v2. Política de versiones en §9.1 |
+| IDs | **`uuid` (v7)** + **`expo-crypto`** (o `react-native-get-random-values`) | `uuid` necesita `crypto.getRandomValues`, que React Native no trae por defecto |
+| Navegación | **expo-router** | Rutas por archivo, deep links, tabs + stacks sin boilerplate |
+| Base local | **expo-sqlite** | Librería oficial de Expo y la más usada: ~419 mil descargas semanales frente a ~43 mil de op-sqlite (cifras aproximadas de snapshots de distinta fecha, 2026). Mantenida junto con cada SDK, menos fricción al actualizar |
+| Consultas y migraciones | **Drizzle ORM** (+ `drizzle-kit`) | Esquema tipado en TypeScript, migraciones generadas, escape a SQL crudo para consultas complejas. Soporta expo-sqlite y op-sqlite, y en v2 se usa también con Postgres en el servidor |
+| Datos por vista | **TanStack Query** | Fetch por pantalla, caché, invalidación, paginación infinita; funciona igual con adaptador Local o Http |
+| Formularios | **react-hook-form + zod** | Lista dinámica de ingredientes con validación |
+| Listas | **FlashList** | Rendimiento en listas largas |
+| Preferencias de UI | **MMKV** (opcional) | Tema, onboarding visto; los datos de negocio van en SQLite |
+| Respaldo `.db` (v1) | `expo-file-system`, `expo-sharing`, `expo-document-picker` | Exportar el archivo, compartirlo y elegir uno para importar (mismo enfoque que Tienda) |
+| Foto y Compartir (v1.x) | `expo-image-picker`, `expo-image-manipulator`, `react-native-view-shot`, `expo-sharing`, `expo-media-library` | Tomar/elegir foto, reducirla, generar la imagen de la ficha, compartirla y guardarla en galería. **Permisos:** usar el *photo picker* del sistema (no pide permiso de galería) y `expo-media-library` solo con permiso de **escritura**; Google Play restringe `READ_MEDIA_IMAGES` a apps cuya función central sea la galería |
+| Estilos / UI | Tokens de diseño propios + componentes propios (alternativa: NativeWind o Tamagui) | Control visual y consistencia |
+| Formato | `Intl.NumberFormat('es-MX')` (+ `expo-localization`) | Español MX desde el inicio. **i18next es opcional**: como la app es solo en español, los textos pueden vivir en un archivo `src/i18n/es-MX.ts` y migrar a i18next si algún día hay otro idioma |
+| Calidad | ESLint, Prettier, **Vitest** (golden tests sobre `core`; migraciones sobre `better-sqlite3`), `expo-doctor` | Ver §6.5 y §9.1 |
+| Errores | **Sentry** (opcional, solo errores; **no** es analítica) | Decidir al publicar; implica aviso de privacidad |
+| Builds | **EAS Build + GitHub Actions** | CI/CD |
+
+**Alternativa a expo-sqlite:** op-sqlite (el que usa Tienda) tiene sentido si se necesita cifrado de la base (SQLCipher), extensiones o rendimiento extremo; para cientos de recetas la diferencia no se nota. Otras opciones como WatermelonDB traen su propio sistema de sync pero son más pesadas y atan el diseño.
+
+**Costos de Drizzle:** requiere algo de configuración en Metro/Babel para empaquetar las migraciones en Expo; es otra herramienta que aprender; los esquemas de SQLite (`sqliteTable`) y Postgres (`pgTable`) no se comparten literalmente (casi iguales; las diferencias se esconden tras los repositorios).
+
+### 9.1 Política de versiones del SDK de Expo (D21)
+
+**El problema que evita:** cada versión de la app **Expo Go** solo abre proyectos de **un** SDK. Si el proyecto está en un SDK distinto al de la Expo Go instalada desde la tienda, aparece "Project is incompatible with this version of Expo Go". Además, las tiendas suelen ir atrasadas: en mayo de 2026 la Expo Go de las tiendas seguía en SDK 54 mientras el SDK estable ya era más nuevo.
+
+**Estado a octubre de 2026:** SDK **57** estable (30-jun-2026, React Native 0.86, React 19.2); SDK **58** en beta (React Native 0.88), estable esperado semanas después del 15-sep-2026. Desde SDK 55 la **New Architecture es obligatoria**.
+
+**Reglas:**
+1. **No se usa Expo Go de la tienda.** Se desarrolla con un **development build** (`expo-dev-client`): es la propia app con sus módulos nativos, así que no depende de la versión de Expo Go publicada.
+2. **Fijar el SDK al crear el proyecto:** el **último estable** ese día (si SDK 58 ya es estable, usar 58). Anotar el número exacto aquí y en el README del repo.
+3. **Instalar dependencias siempre con `npx expo install <paquete>`** (no `npm install`), para obtener la versión compatible con el SDK.
+4. **CI:** `npx expo install --check` y `npx expo-doctor` en cada PR; fallar el build si hay incompatibilidades.
+5. **Actualizar un SDK a la vez** (57 → 58, nunca saltar varios), leyendo el changelog y probando migraciones de BD en el dispositivo.
+6. **Compatibilidad con New Architecture:** verificar en React Native Directory / `expo-doctor` cada librería nativa (FlashList v2, MMKV, `react-native-view-shot`) antes de añadirla.
+7. **Si alguna vez se quiere probar rápido con Expo Go en Android:** dejar que el CLI instale la versión correcta (`npx expo start` → tecla `a` con el teléfono conectado por USB/ADB), no la de Play Store.
+
+**Cómo compilar el dev build en Windows:**
+- **Local:** `npx expo run:android` (requiere Android Studio, Android SDK y JDK 17). Sin costo y sin límites.
+- **EAS Build:** en la nube; el plan gratis tiene un límite mensual de builds. Útil para builds de producción y para iOS.
+
+**Cambios del SDK 58 a tener en cuenta:** `File.write()` de `expo-file-system` pasa a ser asíncrono; `expo-sqlite` elimina LibSQL (no se usa); R8 (minificación) activado por defecto en builds release de Android (probar el build release, no solo el de desarrollo). Si se porta código de Tienda (P16), probablemente use la API vieja `expo-file-system/legacy`.
+
+**Google Play:** desde el 31-ago-2026, las apps nuevas y las actualizaciones deben apuntar a **Android 16 (API 36)** o superior; el SDK elegido debe cumplirlo (los SDK 57/58 lo hacen por defecto; verificar `targetSdkVersion` en el build).
+
+### Seguridad de dependencias
+El 11 de mayo de 2026 hubo un ataque a la cadena de suministro de TanStack en npm (84 versiones maliciosas de 42 paquetes `@tanstack/*`, con robo de credenciales). Según TanStack, `@tanstack/query*` **no** fue comprometido, por lo que TanStack Query sigue siendo viable. Buenas prácticas para todo el proyecto: lockfile versionado, instalar con `npm ci` / `pnpm install --frozen-lockfile`, fijar versiones, revisar avisos de seguridad y no ejecutar instalaciones con secretos disponibles en CI sin necesidad. Fuentes: heise.de y The Register (mayo 2026).
+
+### Backend (v2, referencia)
+| Pieza | Elección | Por qué |
+|---|---|---|
+| Runtime / framework | **Node.js + Fastify** (+ `fastify-type-provider-zod`) | Rápido, tipado, mismo lenguaje que la app, reutiliza `core` |
+| Base de datos | **PostgreSQL** (Neon / Supabase DB / Railway) + **Drizzle** | Relacional, migraciones, free tier para arrancar |
+| Auth | **Inicio de sesión con Google** sobre Better Auth / Lucia (JWT + refresh), o Supabase Auth solo para identidad | Decisión abierta (P6) |
+| Suscripciones | **Google Play Billing vía RevenueCat** (`react-native-purchases`) | Valida compras con Google, recibe renovaciones/cancelaciones y avisa al backend por webhook |
+| Hosting | **Fly.io / Railway / Render** (contenedor Docker) | Barato (~5–10 USD/mes al inicio), escala vertical/horizontal |
+| Observabilidad | Sentry + logs estructurados (pino) | Diagnóstico en producción |
+| Contrato/documentación | OpenAPI generado desde los esquemas zod | Documentación y posibilidad de clientes futuros (web) |
+
+---
+
+## 10. Estructura del repositorio
+
+### v1: un solo proyecto Expo (D15)
+
+En v1 no hay servidor, así que dividir el código en paquetes separados añadiría configuración (workspaces, resolución de Metro) sin beneficio. `core` y `contract` viven como carpetas, con una regla de ESLint que impide a la UI importar `core`.
+
+```
+calculadora-precios/
+├─ app/                      # rutas/pantallas (expo-router)
+├─ src/
+│  ├─ core/                  # dominio: servicios, motor de cálculo, redondeo, plan de producción,
+│  │                         #   conversión de unidades, interfaces de repositorio (SIN React ni Expo)
+│  ├─ contract/              # DTOs + esquemas zod
+│  ├─ api/                   # ApiClient (interfaz) + LocalApiAdapter (v1) [+ HttpApiAdapter en v2]
+│  ├─ db/                    # esquema Drizzle SQLite, migraciones, repositorios SQLite, respaldo .db
+│  ├─ features/              # recipes, ingredients, settings, share (hooks + componentes por vista)
+│  ├─ ui/                    # design system: tokens, Button, Card, MoneyText, BottomSheet...
+│  ├─ seed/                  # ingredientes sugeridos (JSON, sin precios)
+│  └─ i18n/
+├─ docs/                     # decisiones (ADR), diseño, golden cases de cálculo
+└─ tests/                    # golden tests y pruebas de migración (Vitest)
+```
+
+### v2: se extraen paquetes y se añade el servidor
+
+Cuando exista el servidor (F7), `core` y `contract` se mueven a paquetes (como `core` no depende de React, solo se mueven carpetas):
+
+```
+calculadora-precios/
+├─ apps/
+│  ├─ mobile/                # la app de v1
+│  └─ server/                # Fastify + repositorios Postgres
+├─ packages/
+│  ├─ core/
+│  └─ contract/
+└─ pnpm-workspace.yaml
+```
+
+Regla de dependencias (v1 y v2): **`core` no depende de nadie**; la UI **no importa `core`** directamente (solo `ApiClient` + `contract`). Se refuerza con ESLint (`no-restricted-imports`).
+
+---
+
+## 11. Contrato por vista
+
+### Qué es (explicado para v1)
+
+En v1 **no hay internet ni servidor**: un "contrato" es el acuerdo de qué datos manda una pantalla y qué datos recibe. Es una llamada a una función de `LocalApiAdapter`. Los "endpoints" de v2 son solo nombres lógicos para cuando llegue la nube.
+
+Se escribe una vez como código (tipos y validaciones zod en `src/contract`), lo que da desde v1:
+- Poder diseñar pantallas con datos falsos antes de tener la base de datos.
+- Errores de forma de datos detectados por el compilador.
+- La misma forma de datos viajando por internet en v2.
+
+**Principio R2:** cada pantalla consume **solo** lo suyo (Ajustes no carga recetas; Home no carga todos los ingredientes). Las respuestas ya traen los montos calculados; la UI los pinta. Listas con **paginación por cursor**.
+
+### Ejemplo: pantalla "Nueva receta" (costo en vivo)
+
+**La pantalla manda solo datos, sin calcular nada:**
+```ts
+api.previewRecipe({
+  nombre: "Pastel de chocolate",
+  piezas: 12,
+  gastosFijos: null,            // null = usar el de Ajustes (ej. 10% de ingredientes)
+  items: [
+    { ingredienteId: "ing_harina", cantidad: 250, unidad: "g" },
+    { ingredienteId: "ing_huevo",  cantidad: 4,   unidad: "pza" }
+  ]
+})
+```
+
+**`LocalApiAdapter`** lee los precios de SQLite, convierte unidades, calcula y responde.
+
+**La pantalla solo pinta lo recibido** (ejemplo con 2 ingredientes; cada monto sigue la convención `Money` de abajo):
+```ts
+// type Money = { amount: string; currency: "MXN"; display: string }
+{
+  completo: true,               // false si algún ingrediente no tiene precio
+  faltantes: [],                // ids de ingredientes sin precio
+  lineas: [
+    { nombre: "Harina", cantidad: "250 g",
+      costo: { amount: "5.50",  currency: "MXN", display: "$5.50" } },
+    { nombre: "Huevo",  cantidad: "4 pza", nota: "≈16 pzas por kg (estimado)",
+      costo: { amount: "12.00", currency: "MXN", display: "$12.00" } }
+  ],
+  costoIngredientes: { amount: "17.50",  currency: "MXN", display: "$17.50" },
+  gastosFijos:       { amount: "1.75",   currency: "MXN", display: "$1.75" },   // 10% de ingredientes
+  gastosFijosModo:   "porcentaje",
+  costoEmpaque:      { amount: "0.00",   currency: "MXN", display: "$0.00" },
+  costoTotal:        { amount: "19.25",  currency: "MXN", display: "$19.25" },
+  costoPorPieza:     { amount: "1.60",   currency: "MXN", display: "$1.60" }
+}
+```
+
+### Funciones por vista en v1
+
+| Vista | Función que llama | Qué recibe |
+|---|---|---|
+| Home (lista de recetas) | `api.listRecipes({ q, cursor })` | Recetas de la página actual, con costo y precio ya calculados + `nextCursor` (+ miniatura si hay foto, v1.x) |
+| Nueva/Editar receta — cargar | `api.getRecipe(id)` | Datos **editables** de la receta |
+| Nueva/Editar receta — costo en vivo | `api.previewRecipe(draft)` (con *debounce*) | Desglose calculado, sin guardar, con `completo` y `faltantes` |
+| Nueva/Editar receta — guardar | `api.saveRecipe(draft)` | Receta guardada + totales |
+| Selector de ingrediente | `api.listIngredients({ q, cursor })` · `api.listSuggestedIngredients({ q })` | Ingredientes propios con costo por unidad; sugeridos (semilla, sin precio) |
+| Crear ingrediente desde la receta / precio inicial | `api.saveIngredient({ nombre, presentacion, precio? , esEmpaque? })` | Ingrediente guardado en BD al momento (D22) + si falta densidad o piezas por kilo para la unidad usada |
+| Resultado | `api.getPricing(recetaId)` | Desglose completo, modo de venta guardado y precio sugerido |
+| Resultado — simulador | `api.previewPricing(recetaId, { venta: { modo, piezas }, ganancia, redondeo })` | El mismo desglose con otros parámetros, sin guardar: precio del lote o precio por pieza y total, ganancia real |
+| Resultado — guardar configuración de venta | `api.saveSaleOptions(recetaId, { venta, ganancia, redondeo })` | Confirmación |
+| Ingredientes (catálogo) | `api.listIngredients({ q, cursor, soloSinPrecio })` | Lista con costo por unidad y nº de recetas que lo usan |
+| Detalle de ingrediente | `api.getIngredient(id)` · `api.getPriceHistory(id)` · `api.listRecipesUsing(id)` | Datos, historial de precios, recetas afectadas |
+| Actualizar precio de ingrediente | `api.updateIngredient(id, datos)` | Ingrediente + `impacto: {recetasAfectadas, deltaPromedio}` |
+| Ajustes | `api.getSettings()` / `api.updateSettings()` | Negocio, ganancia por defecto, redondeo, gastos fijos por defecto (modo + valor), piezas por defecto, tema |
+| Unidades | `api.listUnits()` | Catálogo de unidades y conversiones (caché larga) |
+| *(v1.x)* Foto del producto | `api.saveRecipeImage(recetaId, imagen)` · `api.removeRecipeImage(recetaId)` · `api.getRecipeImage(recetaId)` | Guardar (reducida), quitar y leer la imagen |
+| *(v1.x)* Compartir | `api.getShareCard(recetaId, opciones)` | Textos y números ya formateados para pintar la ficha, según lo que el usuario decida incluir |
+| *(v1.x)* Plan de producción | `api.getProductionPlan(recetaId, { cantidad })` | Por ingrediente: necesario, presentación, paquetes a comprar, sobrante, costo de compra; total a gastar |
+
+**Respaldo (exportar/importar `.db`):** es una operación del dispositivo sobre el archivo, **no pasa por `ApiClient`**. En v2 la nube lo complementa (ver §12.2).
+
+**Convenciones:** dinero en la respuesta como `Money = { amount: "560.00", currency: "MXN", display: "$560.00" }` (`amount` como string decimal, `display` ya formateado); errores con formato único (`code`, `message`, `fieldErrors`).
+
+### Referencia v2 (se analizará después)
+
+En v2 las mismas funciones se traducen a endpoints HTTP (`GET /recipes`, `POST /recipes/preview`, `GET /recipes/:id/pricing`, `PUT /ingredients/:id`, `GET/PUT /settings`, etc.), versionados (`/v1`) y con idempotencia en escrituras. Se añaden `POST /auth/*`, `GET /me` y `POST /sync/push` · `GET /sync/pull?since=` (ver §13).
+
+---
+
+## 12. Modelo de datos y respaldo
+
+### 12.1 Modelo de datos
+
+Esquema lógico (SQLite en v1, PostgreSQL en v2; mismo diseño). Todas las tablas sincronizables llevan: `id` (UUIDv7), `created_at`, `updated_at`, `deleted_at` (borrado lógico), `version`; en v2 además `user_id`.
+
+```
+settings            (fila única: nombre_negocio, contacto, moneda, ganancia_default_pct [100],
+                     piezas_default, redondeo_modo[auto_tramos|fijo|ninguno], redondeo_valor,
+                     redondeo_direccion[arriba|cercano], redondeo_tramos_json,
+                     gastos_fijos_modo[porcentaje|monto] [porcentaje], gastos_fijos_valor [10],
+                     iva_pct, comision_pct, tema)
+                     -- gastos_fijos_valor: % si modo = porcentaje; centavos si modo = monto
+
+units               (id, codigo, tipo[masa|volumen|pieza], factor_a_base)              -- catálogo del sistema
+
+ingredients         (id, nombre, categoria NULL, unidad_compra, cantidad_presentacion,
+                     precio_compra_centavos NULL, merma_pct [0], densidad_g_ml NULL,
+                     piezas_por_kg NULL, es_empaque, ...sync)
+                     -- obligatorios al crear: nombre, unidad_compra, cantidad_presentacion (D22)
+                     -- precio_compra_centavos NULL = "falta precio"
+                     -- piezas_por_kg: estimación (semilla o usuario), ej. huevo ≈ 16 (D26)
+
+ingredient_price_history (id, ingredient_id, precio_compra_centavos, cantidad_presentacion, vigente_desde)
+
+recipes             (id, nombre, categoria, piezas, notas,
+                     estado[borrador|activa],
+                     modo_venta[entero|piezas],
+                     ganancia_entero_pct NULL, ganancia_piezas_pct NULL,
+                     empaque_extra_pieza_centavos NULL,
+                     gastos_fijos_modo NULL, gastos_fijos_valor NULL,
+                     redondeo_modo NULL, redondeo_valor NULL,
+                     precio_revisado_en NULL, ...sync)
+                     -- piezas = piezas o porciones que rinde (D25); se usa también en el modo "Por piezas"
+                     -- ganancia / gastos fijos / redondeo NULL = usar los de Ajustes
+                     -- estado = borrador: no aparece en Home salvo en el filtro "Borradores"
+                     -- precio_revisado_en: última vez que el usuario vio el Resultado (aviso "precio cambió")
+
+recipe_items        (id, recipe_id, ingredient_id, cantidad, unidad, orden, ...sync)
+                     -- v1.x+: sub-recetas = columna subrecipe_id NULL (ver D19)
+
+recipe_price_snapshots (id, recipe_id, costo_total_centavos, precio_sugerido_centavos,
+                        parametros_json, engine_version, creado_en)
+                        -- foto histórica al guardar/cambiar precios; el cálculo "vivo" NO depende de esto
+
+recipe_images       (recipe_id, mime, miniatura BLOB, imagen BLOB, ancho, alto, ...sync)  -- v1.x, ver abajo
+
+sync_outbox         (id, entidad, entidad_id, operacion, payload, intentos, creado_en)  -- v2: cola de cambios pendientes
+```
+
+*Candidatas VIP (v2.x), no necesarias para v1:* `purchases` (registro de compras: ingrediente, cantidad, precio, fecha, proveedor) y `shopping_lists`.
+
+> **NOTA PARA AGENTES (N2) — imagen del producto y respaldo `.db`:** como el respaldo es el archivo `.db` directo (D11), una foto guardada como archivo suelto **no viajaría** en el respaldo. Por eso se propone guardar la foto **dentro de SQLite**, reducida (ej. máx. ~1024 px, JPEG ~80%, y una miniatura de ~200 px para las listas), en una tabla aparte (`recipe_images`) para que Home no cargue imágenes pesadas (R2). **Validar en la prueba de concepto:** soporte de BLOB en expo-sqlite + Drizzle (el modo `buffer` de Drizzle usa `Buffer`, que no existe en React Native; alternativas: SQL crudo con `Uint8Array` o guardar base64 como texto, ~33% más grande) y el tamaño del respaldo con muchas fotos.
+
+**Decisiones de datos:**
+- **Los totales no son la fuente de verdad:** se calculan al leer (barato con SQLite/Postgres) y el snapshot sirve para historial. Cambiar el precio de la harina "recalcula todo" sin migraciones ni jobs.
+- `ingredient_price_history` permite mostrar tendencias ("la harina subió 18% en 3 meses").
+- **Migraciones versionadas** (Drizzle) desde la primera tabla; la app ejecuta migraciones al abrir la BD.
+- **Una sola fuente de la versión del esquema:** `PRAGMA user_version`, que la app actualiza tras aplicar las migraciones (igual al número de la última migración). Se usa para validar respaldos importados (§12.2). No se guarda una copia en `settings`.
+- **Moneda:** todos los montos son MXN en v1; `settings.moneda` define la moneda de la base completa (no se mezclan monedas en una misma base). Si en el futuro hay multi-moneda, se añade `currency` por monto (P12).
+- **Aviso "⚠ Precio de insumo cambió" (Home):** se muestra si algún ingrediente de la receta tiene un `ingredient_price_history.vigente_desde` posterior a `recipes.precio_revisado_en`. Desaparece al abrir el Resultado de esa receta (BACK actualiza `precio_revisado_en`).
+- Índices: `recipes(updated_at)`, `recipes(nombre)`, `recipe_items(recipe_id)`, `ingredients(nombre)`.
+- Si hay variantes en el futuro, se decidirán según la nota N1 (§5).
+
+### 12.2 Respaldo: exportar / importar el archivo `.db` (D11)
+
+Mismo sistema que la app Tienda (ver §8): se exporta e importa el archivo de SQLite directamente. Precauciones a tener en cuenta:
+
+- **Exportar:** preferir la **API de respaldo/serialización de `expo-sqlite`** (validar en la prueba de concepto cuál ofrece el SDK elegido) en lugar de copiar el archivo a mano; si se copia el archivo, primero hacer *checkpoint* del modo WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) para que el respaldo incluya los últimos cambios. Compartirlo con el selector del sistema ("Guardar en Drive", "Enviar por WhatsApp", etc.). El nombre del archivo incluye la fecha.
+- **Importar:** el usuario elige un archivo; la app lo copia a una ruta temporal y lo valida **antes** de tocar la base actual:
+  1. Cabecera de SQLite válida (`SQLite format 3`).
+  2. `PRAGMA integrity_check` = `ok`.
+  3. Existen las tablas esperadas de la calculadora.
+  4. `PRAGMA user_version`: si es más nueva que la app, se rechaza ("actualiza la app"); si es más vieja, se **migra** (ver pruebas de migración, §6.5).
+- **Antes de reemplazar:** guardar una **copia automática** de la base actual (por si el usuario se arrepiente o el archivo falla) y cerrar la conexión mientras se reemplaza el archivo.
+- **Importar reemplaza todo:** no mezcla datos. Se avisa con claridad y se pide confirmación.
+- Las fotos (v1.x) viajan dentro del `.db` (N2).
+- En v2 la nube (VIP) añade respaldo automático; el `.db` sigue sirviendo para usuarios gratis.
+
+### 12.3 Ingredientes semilla (sugeridos), sin precio (D14)
+
+- Se distribuyen en un archivo `src/seed/ingredientes.json` con: nombre, categoría, unidad habitual, densidad (g/ml, para convertir tazas), **piezas por kilo aproximadas** (para lo que se compra por kilo y se usa por pieza: huevo ≈ 16, limón, plátano, etc.) y si es empaque. **Sin precios** (cada lugar tiene precios distintos).
+- No se precargan en la base: aparecen en el selector como **"Sugeridos"**. Al usar uno por primera vez, la app abre el formulario "¿Cuánto pagaste?" (presentación y precio) y lo crea en la base del usuario.
+- Mientras un ingrediente no tenga precio, las recetas muestran "falta precio" y el costo se marca como incompleto.
+- **Qué ingredientes incluir** queda como investigación (ver §16).
+
+---
+
+## 13. v2: nube, suscripción VIP y escalabilidad
+
+> Esta sección es para **dejar el diseño listo**; la v2 se hará mucho después de la v1. Pagos, fiscal y publicación se tratan después de v1.
+
+### 13.1 Modelo de datos y sync: offline-first
+
+Como el uso gratuito es 100% local, el **SQLite local nunca desaparece**; la nube se suma encima solo para suscriptores.
+
+1. La app sigue escribiendo en SQLite y deja el cambio en `sync_outbox`.
+2. Con red **y suscripción activa**, `POST /sync/push` envía el outbox; el servidor valida, aplica y responde con la `version` autoritativa.
+3. `GET /sync/pull?since=<cursor>` trae cambios hechos desde otros dispositivos.
+4. **Conflictos:** *last-write-wins* por registro con `version`/`updated_at` del servidor (suficiente para uso individual). Los borrados son lógicos.
+5. **Cálculos (R3):** con red, los hace el servidor; sin red, el adaptador Local ejecuta **el mismo `core`**. Para la UI no cambia nada.
+6. **Versionado del motor (nota para v2):** una app sin actualizar podría calcular distinto que un servidor con fórmulas nuevas. Mitigación: guardar `engineVersion` en snapshots y respuestas, que el servidor sea la autoridad al sincronizar y exigir una versión mínima de la app. En v1 basta con dejar un campo `engineVersion` en los snapshots.
+
+*Alternativas de sync a investigar:* PowerSync, ElectricSQL, WatermelonDB sync, o outbox propio (suficiente para cientos de recetas por usuario).
+
+**Escalabilidad:** `user_id` en toda tabla + índices `(user_id, updated_at)`; servidor sin estado (JWT); paginación por cursor y consultas por vista; rate limiting; límites por plan aplicados en BACK; migraciones en el pipeline; backups automáticos de Postgres.
+
+### 13.2 Plan gratis vs VIP
+
+**Principio (D10):** la calculadora básica siempre es gratis. Lo VIP son extras.
+
+| Gratis | VIP (suscripción) |
+|---|---|
+| Calculadora completa, local, offline; respaldo manual `.db` | **Respaldo y sincronización en la nube, multidispositivo** (función ancla) |
+| Recetas e ingredientes (límite por definir, P13) | Recetas ilimitadas |
+| Historial de precios básico | Alertas de alza de precios de ingredientes |
+| Compartir con marca de agua (por definir) | Compartir sin marca de agua |
+| — | **Registro de compras** (cantidad, precio, fecha) → alimenta historial y costo promedio |
+| — | **Lista de compras** con varias recetas (la versión de una receta, "plan de producción", puede ser gratis) |
+| — | Plantillas de recetas |
+
+**Sobre el stock de ingredientes (D9):** no se recomienda como función central. El dolor de esta app es "¿cuánto cobro?", no "¿cuánta harina me queda?"; el inventario exige capturar cada compra y cada uso, y los usuarios caseros suelen abandonarlo (un stock desactualizado no sirve). Además se solapa con la app Tienda y con la idea 02, donde sí es natural. El *plan de producción*, el *registro de compras* y la *lista de compras* dan el valor con menos fricción.
+
+### 13.3 Cómo sabe la app que alguien está suscrito
+
+**La suscripción vive en la cuenta de Google del usuario, no en el dispositivo ni en la app.** Por eso, al desinstalar y reinstalar **no se paga otra vez**, siempre que use la misma cuenta de Google. Cambiar de teléfono tampoco cuesta.
+
+- **Google Play es la fuente de verdad** de que alguien pagó. La app le pregunta a Google (restaurar compras).
+- **Identificar al suscriptor por ID de dispositivo: NO.** Cambia o se reinicia al formatear, no sirve con varios dispositivos y Google Play restringe el uso de identificadores de dispositivo para esto.
+- **Pagar y tener datos en la nube son dos problemas distintos:** saber si pagó lo responde Google; saber de quién son los datos en el servidor requiere una **identidad (cuenta)**. Por eso la nube necesita cuenta, pero **solo quien se suscribe** la crea. El usuario gratis nunca ve un login (D6, D7).
+
+**Flujo recomendado al activar la nube:**
+
+```
+Usuario gratis ──► 100% local, sin cuenta, sin login
+
+Toca "Activar respaldo en la nube"
+  1. Paywall → paga con Google Play
+  2. "Continuar con Google" (un toque) → se crea su cuenta
+  3. La app vincula la compra con esa cuenta (RevenueCat: logIn con el id de usuario del backend)
+  4. El backend confirma que la suscripción es válida
+  5. La app sube su SQLite local al servidor (primer sync; los UUID evitan choques de IDs)
+```
+
+**El backend no le cree a la app** (cualquiera podría modificarla y decir "soy VIP"): verifica directo con Google. Se recomienda **RevenueCat**, que valida con Google, recibe renovaciones y cancelaciones y avisa al backend por **webhook**. El backend guarda "este usuario es VIP hasta tal fecha" y **él decide** si permite sincronizar. Las funciones locales no importan tanto si alguien las salta (no cuestan dinero); la nube sí, por eso se verifica en el servidor. Alternativa manual (más trabajo y casos raros): guardar el token de compra, consultar la API de Google Play y recibir notificaciones en tiempo real.
+
+*Revisar precios y límites del plan gratuito de RevenueCat antes de decidir.*
+
+### 13.4 Qué pasa al desinstalar o vencer
+
+| Situación | Resultado |
+|---|---|
+| **Usuario gratis** desinstala | Pierde sus datos locales (SQLite se borra con la app), salvo que haya exportado un respaldo `.db`. Es el mejor argumento de venta de la nube: "no pierdas tus recetas" |
+| **Suscriptor** reinstala | Inicia sesión con Google; su suscripción se reconoce (no paga de nuevo) y sus datos bajan de la nube |
+| **Suscripción vencida** | Los datos locales siguen funcionando. La nube pasa a solo lectura o a periodo de gracia (decisión pendiente, P14) |
+| **Nuevo teléfono, mismo usuario** | Inicia sesión, restaura compras y hace *pull* |
+| **Instalación nueva con datos locales y datos en nube** | Se fusionan por UUID (last-write-wins); mostrar un resumen antes de confirmar |
+
+Google Play ofrece **periodo de gracia** y **cuenta en espera** para cobros fallidos: conviene activarlos para no perder suscriptores por una tarjeta que falla un día.
+
+### 13.5 Requisitos para publicar la suscripción (post-v1)
+- Cuenta de desarrollador de Google Play y producto de suscripción (con prueba gratis opcional).
+- `react-native-purchases` (RevenueCat), que funciona en Expo con *development build*, no en Expo Go.
+- **Eliminar cuenta y datos desde dentro de la app** (Google lo exige para apps con cuentas).
+- Pruebas claras: pagar → desinstalar → reinstalar → restaurar; cancelar; vencimiento; cobro fallido.
+- Aviso de privacidad (LFPDPPP en México) al guardar datos en la nube.
+- Si más adelante se publica en iOS, RevenueCat unifica ambas tiendas bajo la misma cuenta.
+
+---
+
+## 14. Vistas y diseño sugerido
+
+**Leyenda:** los elementos marcados *(v1.x)* se construyen después de la v1; el resto es v1. Las pantallas se diseñan ya con su espacio previsto para que añadirlos no cambie el diseño.
+
+### 14.1 Lineamientos de diseño
+
+- **Tono visual:** limpio y confiable (maneja dinero), con la misma estética que la app Tienda (D27).
+- **Paleta (tokens en `src/ui/theme.ts`; modo oscuro por definir):**
+  - Primario: azul `#0088ff`
+  - Fondo: gris claro `#F5F5F5`
+  - Superficie/tarjetas: blanco `#FFFFFF` · bordes `#EEEEEE`
+  - Texto: `#1A1A1A` · secundario `#7A7C80` · tenue `#999999`
+  - Ganancia/positivo: verde `#2E9E5B` · Alerta/falta precio: naranja `#FC9E3A` · Error: rojo `#D9534F`
+  - Pestaña activa: fondo `#CDFEF9`
+- **Íconos:** `lucide-react-native` (grosor 2), envueltos en `src/ui/icons.tsx`.
+- **Tipografía:** Plus Jakarta Sans o Inter; **números tabulares** (`tabular-nums`); el **precio sugerido** va en tamaño grande (32–40 pt) como protagonista.
+- **Componentes base:** tarjetas con radio 12 (`radius.md`), FAB para "Nueva receta", *bottom sheets* para selectores, chips de ganancia (50 / 100 / 150 / 200 / personalizado), selector segmentado "Entero | Por piezas", *stepper* para el formulario largo, *swipe* para eliminar/duplicar.
+- **Interacción:** objetivos táctiles ≥ 44 pt, teclado numérico para cantidades, estados vacíos con ilustración y llamada a la acción, *skeletons* de carga, feedback háptico leve al guardar.
+- **Accesibilidad:** contraste AA, tamaños de fuente escalables, etiquetas para lectores de pantalla en cifras.
+- **Microcopy en español MX:** "¿Cuánto debo cobrar?", "Lo que te cuesta hacerlo", "Tu ganancia".
+
+### 14.2 Navegación
+
+Tabs inferiores: **Recetas · Ingredientes** (solo 2). **Ajustes no es pestaña:** se abre con el ícono ⚙️ del encabezado y aparece como *stack* encima de las tabs. Ya no hay pestaña de Gastos: los gastos fijos por defecto viven en Ajustes y se pueden cambiar en cada receta (D23). Crear/editar receta, Resultado, Compartir *(v1.x)* y Plan de producción *(v1.x)* son *stacks* encima de las tabs.
+
+### 14.3 Vistas
+
+#### V1. Onboarding (solo primera vez, 3 pantallas)
+```
+Pantalla 1                   Pantalla 2                   Pantalla 3
+┌────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
+│  [ilustración]     │   │ Tu ganancia          │   │ Tu negocio           │
+│  Cobra lo justo    │   │ ¿Cuánto quieres      │   │ Nombre (opcional)    │
+│  por lo que haces  │   │ ganar sobre lo que   │   │ [ Pastelería Luna  ] │
+│  Calcula el precio │   │ te cuesta?           │   │                      │
+│  de tus productos  │   │ [50][100✓][150][200] │   │ Aparecerá en lo que  │
+│  con todos tus     │   │ [✎]                  │   │ compartas. Puedes    │
+│  costos.           │   │ Si te cuesta $100 y  │   │ cambiarlo después.   │
+│                    │   │ ganas 100%, cobras   │   │                      │
+│                    │   │ $200. Tu ganancia    │   │                      │
+│                    │   │ también paga tu      │   │                      │
+│                    │   │ trabajo.             │   │                      │
+│  ● ○ ○             │   │  ○ ● ○               │   │  ○ ○ ●               │
+│  [Siguiente]       │   │ [Atrás] [Siguiente]  │   │ [Atrás] [Empezar]    │
+│  Omitir            │   │ Omitir               │   │ Omitir               │
+└────────────────────┘   └──────────────────────┘   └──────────────────────┘
+```
+Datos: `api.getSettings()` · `api.updateSettings()`. "Omitir" usa los valores por defecto.
+
+#### V2. Home — Recetas
+```
+┌──────────────────────────────┐
+│ Mis recetas            [🔍]  │
+│ ┌──────────────────────────┐ │
+│ │ [foto] Pastel de choc.   │ │  ← foto en miniatura (v1.x)
+│ │ 12 piezas        [⋮]     │ │  ← menú: Duplicar, Compartir (v1.x), Eliminar
+│ │ Costo $223 → Precio $560 │ │
+│ │ ⚠ Precio de insumo cambió│ │  ← solo si aplica
+│ └──────────────────────────┘ │
+│ ┌──────────────────────────┐ │
+│ │ [foto] Galletas de avena │ │
+│ │ 24 piezas        [⋮]     │ │
+│ │ Costo $120 → $210        │ │
+│ │ ⚠ Falta precio: Avena    │ │  ← si hay ingredientes sin precio
+│ └──────────────────────────┘ │
+│  (lista infinita, cursor)    │
+│                        [＋]  │
+├──────────────────────────────┤
+│   Recetas     Ingredientes   │
+└──────────────────────────────┘
+```
+Textos y acciones: buscador ("Buscar receta"), filtro "Borradores" (recetas con `estado = borrador`), FAB "＋ Nueva receta", swipe → Duplicar / Eliminar, confirmación de eliminar ("¿Eliminar «Pastel de chocolate»? Esta acción no se puede deshacer. [Cancelar] [Eliminar]", con *undo* breve). **Estado vacío:** ilustración + "Aún no tienes recetas" + botón "Crear mi primera receta".
+
+#### V3. Nueva / Editar receta (stepper de 3 pasos)
+```
+Paso 1: Datos              Paso 2: Ingredientes          Paso 3: Empaque y gastos
+┌──────────────────────┐   ┌──────────────────────────┐   ┌───────────────────────┐
+│ ← Nueva receta   1/3 │   │ ← Ingredientes       2/3 │   │ ← Empaque y gastos 3/3│
+│ Foto (opcional) v1.x │   │ Harina    250 g    $5.50 │   │ Empaque               │
+│ [ ＋ Agregar foto ]  │   │ Huevo     4 pza   $12.00 │   │ [ Caja pastel  $25 ]  │
+│ Nombre               │   │   ≈16 pzas por kg (est.) │   │ [＋ Agregar empaque]  │
+│ [Pastel chocolate  ] │   │ Azúcar    200 g  ⚠ falta │   │ Gastos fijos          │
+│ Categoría (opcional) │   │          precio          │   │ (luz, gas…)           │
+│ [Pasteles ▾]         │   │ [＋ Agregar ingrediente] │   │ [% del costo✓][Monto] │
+│ ¿Cuántas piezas o    │   │                          │   │ [ 10 % ] = $18.00     │
+│ porciones rinde?     │   │ Costo ingredientes       │   │ (de Ajustes; cámbialo │
+│ [−]  12  [＋]        │   │ $180.00 (en vivo)        │   │  solo para esta receta│
+│                      │   │ ⚠ Costo incompleto: falta│   │ Notas                 │
+│                      │   │ el precio de Azúcar      │   │ [                   ] │
+│ [Siguiente]          │   │ [Atrás]   [Siguiente]    │   │ [Ver resultado →]     │
+│ Cancelar             │   │                          │   │ [Guardar borrador]    │
+└──────────────────────┘   └──────────────────────────┘   └───────────────────────┘
+```
+- **Gastos fijos (paso 3):** por defecto se usa lo de Ajustes (ej. 10% del costo de ingredientes). El usuario puede cambiar solo para esta receta entre **% del costo** y **monto fijo** (ej. "$20 por este pastel"). El monto calculado ($18.00) lo devuelve BACK.
+- **"＋ Agregar empaque"** abre el mismo selector (V4); lo que se crea desde aquí queda marcado como empaque automáticamente.
+- El costo de cada línea y el subtotal **vienen de `api.previewRecipe`** (debounce); la UI solo pinta.
+- **Foto (v1.x):** "＋ Agregar foto" abre una hoja con **Tomar foto · Elegir de la galería · Quitar foto · Cancelar**; texto de ayuda "Se guarda reducida para ahorrar espacio". "Elegir de la galería" usa el *photo picker* del sistema (no pide permiso); solo "Tomar foto" pide permiso: "Necesitamos acceso a tu cámara para tomar la foto del producto".
+- "＋ Agregar ingrediente" abre el selector (V4). Si no existe, se crea ahí mismo y se guarda en la BD en ese momento (D22, §5.1).
+- Selector de unidad por línea (g, kg, ml, l, taza, cda, cdita, pza) con conversión resuelta en BACK. Si el ingrediente se compra por kilo y se usa por pieza, la línea muestra la estimación usada ("≈16 pzas por kg"). Swipe en una línea → Eliminar.
+- Validación inline (nombre obligatorio, piezas ≥ 1, cantidades > 0); guardado automático como borrador al salir (`saveRecipe` con `estado: "borrador"`; "Ver resultado" la guarda como `activa`); al cancelar con cambios: "¿Descartar cambios? [Seguir editando] [Descartar]".
+
+#### V4. Selector de ingrediente (bottom sheet)
+```
+┌──────────────────────────────┐
+│ Agregar ingrediente          │
+│ [🔍 Buscar ingrediente     ] │
+│ [Mis ingredientes][Sugeridos]│
+│ ───────────────────────────  │
+│ Harina de trigo   $0.022/g   │
+│ Huevo             $3.00/pza  │
+│ Azúcar            ⚠ sin precio│
+│ ───────────────────────────  │
+│ [＋ Crear «chocolate»]       │  ← usa lo escrito en el buscador
+│ Cancelar                     │
+└──────────────────────────────┘
+
+Hoja "¿Cuánto pagaste?" (al crear, o al usar un sugerido por primera vez)
+┌──────────────────────────────┐
+│ Nombre                       │
+│ [ Mantequilla              ] │  ← ya viene escrito
+│ ¿Cómo lo compras?            │
+│ [ 225 ] [ g ▾ ]              │
+│ ¿Cuánto pagaste?             │
+│ [ $ 55.00 ]                  │
+│ ▸ Más opciones (merma, cat.) │  ← colapsado
+│ [Guardar y usar] [Ahora no]  │
+└──────────────────────────────┘
+
+Pregunta extra (solo si hace falta, una vez)
+┌──────────────────────────────┐
+│ Huevo se compra por kilo y   │
+│ lo usas por pieza.           │
+│ ¿Cuántas piezas trae aprox.  │
+│ un kilo?   [ 16 ]            │  ← propuesto por la semilla
+│ [Usar estimación]            │
+└──────────────────────────────┘
+```
+- Solo se piden **nombre, presentación y precio** (D22, §5.1). Todo lo demás se infiere o va en "Más opciones".
+- **"Guardar y usar"** y **"Ahora no"** guardan el ingrediente en la BD en ese momento; "Ahora no" lo deja **sin precio** (⚠ "falta precio").
+- Si es un **sugerido de la semilla con piezas por kilo** (ej. huevo), la pregunta extra **no aparece**: se usa la estimación directamente y se puede ajustar después en el detalle (V7).
+- La densidad se pregunta igual, solo si la receta usa tazas/cucharadas y no hay dato.
+Datos: `api.listIngredients` · `api.listSuggestedIngredients` · `api.saveIngredient`.
+
+#### V5. Resultado (la pantalla "estrella")
+Modo **Entero**:
+```
+┌──────────────────────────────┐
+│ ←  Pastel de chocolate  [⋮]  │  ← menú: Editar receta, Duplicar, Eliminar
+│ [ foto del producto ]  v1.x  │
+│ ⚠ Falta el precio de: Azúcar │  ← solo si falta alguno
+│   [Completar precios]        │
+│                              │
+│ Vender:  [Entero ✓] [Piezas] │
+│                              │
+│   Precio sugerido            │
+│       $ 560                  │  ← grande, protagonista
+│   Redondeado hacia arriba    │
+│                              │
+│ Ganancia sobre tu costo      │
+│ [50] [100] [150✓] [200] [✎]  │
+│ ━━━━━━━●━━━━━━━━  (slider)   │
+│ Redondeo: Automático ▾       │
+│                              │
+│ ┌ Desglose ────────────────┐ │
+│ │ Ingredientes      $180   │ │
+│ │ Gastos fijos (10%) $18   │ │
+│ │ Empaque            $25   │ │
+│ │ ─────────────────────    │ │
+│ │ Costo total       $223   │ │
+│ │ Tu ganancia  +$337       │ │  ← verde
+│ │ (151.1% sobre tu costo)  │ │  ← ganancia REAL tras redondear
+│ └──────────────────────────┘ │
+│ [Ver ingredientes ▾]         │
+│ [Compartir] v1.x             │
+│ [Plan de producción] v1.x    │
+│ [Editar receta]              │
+└──────────────────────────────┘
+```
+Modo **Por piezas**:
+```
+│ Vender:  [Entero] [Piezas ✓] │
+│ Piezas (de la receta)        │
+│        [−]   12   [＋]       │
+│                              │
+│   Precio sugerido por pieza  │
+│       $ 47                   │
+│   12 piezas = $564 en total  │
+│   Tu ganancia: +$341         │
+│   (152.9% sobre tu costo)    │
+```
+- El número de piezas es el mismo dato de la receta (D25); si se cambia aquí y se guarda, se actualiza la receta.
+- Cambiar **Entero/Piezas, número de piezas, chips, slider o redondeo** llama a `api.previewPricing`; la pantalla solo repinta.
+- **Redondeo** (selector): *Automático (por tramos)* · *Al peso* · *A $5* · *A $10* · *A $0.50* · *Sin redondeo*.
+- Botón **"Guardar esta configuración"** (aparece si hubo cambios) → `api.saveSaleOptions`. Texto de ayuda en "Redondeado hacia arriba": "El precio se sube al siguiente múltiplo para no perder ganancia".
+- Donut o barra apilada opcional "en qué se va el costo".
+- **Compartir** *(v1.x)* → V11. **Plan de producción** *(v1.x)* → V12.
+
+#### V6. Ingredientes (catálogo)
+```
+┌──────────────────────────────┐
+│ Ingredientes           [🔍]  │
+│ [Todos] [Sin precio]         │
+│ ┌──────────────────────────┐ │
+│ │ Harina de trigo          │ │
+│ │ 1 kg · $22.00 · $0.022/g │ │
+│ │ Usado en 5 recetas       │ │
+│ └──────────────────────────┘ │
+│ ┌──────────────────────────┐ │
+│ │ Azúcar            ⚠      │ │
+│ │ Sin precio · usado en 2  │ │
+│ └──────────────────────────┘ │
+│                        [＋]  │
+└──────────────────────────────┘
+```
+Lista con buscador y filtros por categoría. FAB "＋ Nuevo ingrediente". **Estado vacío:** "Aún no tienes ingredientes. Agrégalos al crear una receta o pulsa ＋".
+
+#### V7. Detalle de ingrediente
+```
+┌──────────────────────────────┐
+│ ← Harina de trigo   [Editar] │
+│ Presentación: 1 kg   $22.00  │
+│ Costo por gramo: $0.022      │
+│ Merma: 0%                    │
+│ (huevo: "≈16 piezas por kilo │
+│  · $3.00 por pieza (estim.)" │
+│  [Ajustar])                  │
+│ ── Historial de precio ──    │
+│  gráfica de línea (últimos   │
+│  6 meses)  ▲ +18%            │
+│ ── Usado en ──               │
+│  Pastel de choc. · Galletas  │
+│ [Actualizar precio]          │
+│ [Eliminar ingrediente]       │
+└──────────────────────────────┘
+```
+- **Actualizar precio** abre un formulario (nuevo precio, presentación) y, al guardar, el BACK devuelve el impacto: "Esto cambiará el costo de 7 recetas (+$3.20 en promedio). [Cancelar] [Guardar]".
+- **Eliminar:** si está en uso, "Este ingrediente se usa en 5 recetas. No se puede eliminar hasta quitarlo de ellas".
+
+#### V8. Gastos fijos (pantalla dentro de Ajustes, D23)
+```
+┌──────────────────────────────┐
+│ ← Gastos fijos               │
+│ Luz, gas y otros gastos que  │
+│ se suman al costo de cada    │
+│ producto.                    │
+│                              │
+│ ¿Cómo quieres calcularlos?   │
+│ (•) % del costo de           │
+│     ingredientes  [ 10 % ]   │
+│ ( ) Monto fijo por receta    │
+│                   [ $ 20 ]   │
+│                              │
+│ Ejemplo: si tus ingredientes │
+│ cuestan $180, se suman $18.  │  ← lo devuelve el BACK
+│                              │
+│ Puedes cambiarlo en cada     │
+│ receta.                      │
+│ [Guardar]                    │
+└──────────────────────────────┘
+```
+Ya no hay lista de gastos mensuales, horas productivas ni tarifa por hora.
+
+#### V9. Ajustes
+```
+┌──────────────────────────────┐
+│ Ajustes                      │
+│ MI NEGOCIO                   │
+│  Nombre del negocio    [ › ] │
+│  Contacto (opcional)   [ › ] │
+│ CÁLCULO                      │
+│  Ganancia por defecto 100% › │
+│  Gastos fijos      10%   ›   │  ← abre V8
+│  Redondeo  Automático  ›     │
+│  Piezas por defecto    12 ›  │
+│  IVA / comisión (opc.)   ›   │
+│  Moneda               MXN    │
+│ APARIENCIA                   │
+│  Tema   Claro/Oscuro/Sistema │
+│  Idioma  Español (México)    │
+│ MIS DATOS                    │
+│  Exportar respaldo       ›   │
+│  Importar respaldo       ›   │
+│ ACERCA DE                    │
+│  Versión · Aviso de privacidad│
+└──────────────────────────────┘
+```
+- **Exportar respaldo:** texto "Se guardará una copia de todos tus datos en un archivo. Guárdalo en un lugar seguro (por ejemplo, tu Drive o WhatsApp)." → botón "Exportar" → selector de compartir del sistema. Confirmación: "Respaldo listo".
+- **Importar respaldo:** "Elige un archivo de respaldo. **Esto reemplazará todos tus datos actuales.** Antes de continuar se guardará una copia de lo que tienes ahora. [Cancelar] [Elegir archivo]". Mensajes de error: "Este archivo no es un respaldo válido." · "Este respaldo es de una versión más nueva de la app. Actualiza la app para importarlo." · éxito: "Datos importados correctamente".
+- En v2: cuenta, plan, cerrar sesión, eliminar cuenta y datos.
+
+#### V10 (v2). Plan VIP / Cuenta
+- **Paywall:** beneficios de la nube (respaldo, multidispositivo, extras), precio, prueba gratis si aplica, "Restaurar compras", "Términos" y "Privacidad".
+- **Activación:** "Continuar con Google" → importar datos locales.
+- **Cuenta:** estado de sincronización ("Sincronizado hace 2 min" / "3 cambios pendientes"), plan activo y vencimiento, cerrar sesión, **eliminar cuenta y datos**.
+
+#### V11 (v1.x). Compartir
+```
+┌──────────────────────────────┐
+│ ←  Compartir                 │
+│ ┌──────────────────────────┐ │
+│ │   [  foto del producto ] │ │  ← vista previa de la imagen
+│ │   Pastel de chocolate    │ │     que se enviará
+│ │   $560 · entero          │ │
+│ │   Pastelería Luna        │ │
+│ │   Pedidos: (contacto)    │ │
+│ └──────────────────────────┘ │
+│ Qué incluir                  │
+│ [✓] Foto del producto        │
+│ [✓] Precio                   │
+│ [ ] Precio por pieza (12)    │
+│ [✓] Nombre y contacto del    │
+│     negocio                  │
+│ [ ] Desglose de costos       │
+│     Solo para ti: no lo      │
+│     compartas con tu cliente │
+│ Mensaje (opcional)           │
+│ [ Pedidos con 2 días de      │
+│   anticipación            ]  │
+│ [Compartir]  [Guardar imagen]│
+│ [Copiar texto]               │
+└──────────────────────────────┘
+```
+- Si la receta **no tiene foto**, la ficha se genera sin imagen y se ofrece "＋ Agregar foto" para mejorarla.
+- **Compartir** abre el selector del sistema (WhatsApp, redes…); **Guardar imagen** la guarda en la galería (pide permiso solo de escritura); **Copiar texto** copia un texto simple con nombre y precio.
+- Con "Desglose de costos" activado aparece el aviso: "Esta imagen muestra tus costos y ganancia".
+- Los textos y cifras los entrega `api.getShareCard`; la UI solo los pinta.
+- En v2 gratis puede llevar una marca de agua discreta (por definir).
+
+#### V12 (v1.x). Plan de producción
+```
+┌──────────────────────────────┐
+│ ←  Plan de producción        │
+│ Pastel de chocolate          │
+│ ¿Cuántos vas a hacer?        │
+│        [−]    2    [＋]      │
+│ ┌ Ingredientes ────────────┐ │
+│ │ Harina                   │ │
+│ │ Necesitas 500 g          │ │
+│ │ Comprar 1 × 1 kg         │ │
+│ │ Sobran 500 g             │ │
+│ │ ──────────────────────── │ │
+│ │ Mantequilla              │ │
+│ │ Necesitas 450 g          │ │
+│ │ Comprar 2 × 225 g        │ │
+│ │ Sobran 0 g               │ │
+│ │ ...                      │ │
+│ └──────────────────────────┘ │
+│ A comprar: $208 (ejemplo)    │
+│ Nota: el precio de venta se  │
+│ calcula con lo que gastas,   │
+│ no con el paquete completo.  │
+│ [Copiar lista] [Compartir]   │
+└──────────────────────────────┘
+```
+Un ingrediente sin precio de presentación muestra "—" y el total indica "incompleto". "Copiar lista" y "Compartir" envían la lista como texto (para llevarla al súper). Datos: `api.getProductionPlan`.
+
+#### Estados transversales
+Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), confirmaciones destructivas con *undo*, permisos denegados ("Activa el permiso en Ajustes del teléfono").
+
+---
+
+## 15. Roadmap y estimación
+
+> Las horas del plan original (40–60 h) cubrían solo el formulario + cálculo simple. Con gastos fijos, conversiones, unidad de venta, respaldo y arquitectura preparada para nube, la estimación realista sube (quitar la mano de obra y la pantalla de gastos mensuales la bajó un poco). Son estimaciones iniciales. No hay validación con usuarias ni analítica en v1: las pruebas las hace el desarrollador (D16).
+
+### v1 — MVP local (~96–129 h)
+| Fase | Contenido | Horas |
+|---|---|---|
+| **F0 — Decisiones y diseño** | Cerrar preguntas abiertas, golden cases de cálculo, wireframes de V2–V5 | 6–10 |
+| **F1 — Base técnica + `core`** | Fijar SDK (§9.1), entorno de dev build en Windows (Android Studio + JDK 17, `npx expo run:android`), proyecto Expo, TypeScript, lint/CI (`expo-doctor`, `expo install --check`), `contract`, motor de cálculo (markup, gastos fijos % / monto, redondeo por tramos, unidad de venta, validaciones), conversión de unidades (incluido kg↔pieza), **tests golden** | 18–24 |
+| **F2 — Persistencia + adaptador Local** | Esquema Drizzle, migraciones, repositorios SQLite (expo-sqlite), `LocalApiAdapter` que cumple el contrato | 14–18 |
+| **F3 — Design system + navegación** | Tokens, componentes base, tabs, estados vacío/carga/error, tema oscuro | 10–14 |
+| **F4 — Recetas y Resultado** | V2, V3, V4, V5 con preview en vivo, creación de ingredientes desde la receta, entero/piezas, simulador de ganancia, "falta precio" | 26–32 |
+| **F5 — Ingredientes, ajustes, respaldo** | V6, V7, V8 (gastos fijos simples), V9 + recálculo e impacto de precios + ingredientes sugeridos + exportar/importar `.db` | 14–19 |
+| **F6 — Pulido y build** | QA propio, rendimiento, accesibilidad, pruebas de migración, build de producción (**release** con R8, `targetSdkVersion` ≥ 36) | 8–12 |
+
+**Orden de desarrollo:**
+1. `core` con cálculo + tests → 2. Persistencia SQLite + adaptador Local → 3. Formulario de receta con costo en vivo → 4. Resultado con unidad de venta y precio sugerido → 5. Ingredientes y ajustes (incluye gastos fijos) → 6. Respaldo → 7. Pulido.
+
+### v1.x — Funciones sueltas (estimaciones; sin orden fijo)
+| Función | Horas |
+|---|---|
+| Foto del producto + Compartir (V11, tabla `recipe_images`) | 10–14 |
+| Plan de producción de una receta (V12) | 6–8 |
+| Lista de compras con varias recetas | 6–8 |
+| Duplicar receta, categorías, favoritos | 6–10 |
+| Sub-recetas (D19) | 12–18 |
+
+### v2 — Nube y VIP (~76–106 h, mucho después)
+| Fase | Contenido | Horas |
+|---|---|---|
+| **F7 — Backend base** | Extraer paquetes `core`/`contract`, Fastify, Postgres, Drizzle, repositorios Postgres, despliegue, CI/CD | 25–35 |
+| **F8 — Auth y cuentas** | Inicio de sesión con Google, JWT/refresh, `/me`, eliminar cuenta, límites por plan | 8–12 |
+| **F9 — `HttpApiAdapter` + sync** | Adaptador HTTP, outbox, push/pull, conflictos, importación de datos locales | 25–35 |
+| **F10 — Suscripción VIP** | Producto en Google Play, RevenueCat + webhook, paywall, restaurar compras, límites en BACK | 10–14 |
+| **F11 — Observabilidad y endurecimiento** | Rate limiting, backups, monitoreo, pruebas de carga ligeras | 8–10 |
+
+---
+
+## 16. Investigaciones necesarias
+
+**Para la v1**
+- [ ] Probar apps competidoras (**wokito**, **BakeData**, Recetas&Costos): flujos, qué les falta, reseñas negativas.
+- [ ] **Qué ingredientes incluir como sugeridos** (semilla, sin precios): categorías, unidades habituales y densidades; fuente confiable de equivalencias (taza→gramos): tablas USDA FoodData Central u otras; licencia de uso. Qué unidades y presentaciones se usan en México (kilo, litro, bulto, "taza", "cucharada", caja de huevo…).
+- [ ] Mejores prácticas de costeo en gastronomía: merma, rendimiento, **% típico de gastos fijos** sobre ingredientes (validar el 10% por defecto) y **ganancia típica** sin mano de obra (validar 100% por defecto y los chips 50/100/150/200).
+- [ ] **Piezas por kilo aproximadas** para la semilla (huevo ≈ 16 según tamaño; limón, plátano, jitomate, etc.) y fuente de esos datos.
+- [ ] Hábitos de precio: redondeo, cobro por pieza o por pedido, comisiones de apps de entrega.
+- [ ] Tratamiento de **IVA** para la opción de IVA (consultar a un contador; no asumir).
+- [ ] Prueba de concepto de **expo-sqlite + Drizzle** en un dev build con el **SDK fijado en §9.1** (57, o 58 si ya es estable): migraciones empaquetadas (Metro/Babel), rendimiento, build **release** (R8), **soporte de BLOB** para las fotos (N2), API de respaldo/serialización de `expo-sqlite` (§12.2) y migraciones probadas en Vitest con `better-sqlite3` (§6.5).
+- [ ] Verificar compatibilidad con New Architecture de cada librería nativa (FlashList v2, MMKV, `react-native-view-shot`) en el SDK elegido.
+- [ ] ¿Reutilizar la capa de datos de Tienda (`persistir`, `cambios.js`, `ids.js`, migraciones, respaldo `.db`) o empezar de cero? (P16)
+- [ ] Respaldo `.db`: manejo del modo WAL (checkpoint), cierre de conexión al reemplazar y ruta del archivo en Expo.
+- [ ] `decimal.js` vs `big.js` en Hermes (tamaño de bundle y rendimiento).
+- [ ] Política de seguridad de dependencias (lockfile, `npm ci`, revisión de avisos) a raíz del ataque a TanStack de mayo de 2026.
+- [ ] Para v1.x: captura de la ficha a imagen (`react-native-view-shot`), compartir imagen a WhatsApp y guardado en galería; permisos de cámara/galería conforme a la política de Google Play de fotos y videos (*photo picker*, sin `READ_MEDIA_IMAGES`).
+
+**Pendientes post-v1 (se verán después de terminar v1)**
+- [ ] **Pagos:** métodos de pago admitidos por Google Play para suscripciones en México, precio en MXN, plan anual/mensual, prueba gratis.
+- [ ] **Fiscal:** obligaciones por recibir ingresos de Google Play (régimen, facturación); consultar a un contador. Punto de equilibrio (comisión de Google + hosting).
+- [ ] **Publicación y soporte:** política de privacidad (URL), formulario de seguridad de datos, **prueba cerrada obligatoria para cuentas personales nuevas** de Google Play (a la fecha, 12 testers durante 14 días; verificar la vigente), requisito de **target API 36** (desde el 31-ago-2026; el siguiente año será API 37), nombre y marca, palabras clave de tienda, canal de soporte.
+- [ ] **Suscripción:** RevenueCat (precios y límites del plan gratuito, integración con Expo dev build, webhook), Google Play Billing (periodos de gracia, cuenta en espera, reembolsos).
+- [ ] **Sync y backend:** outbox propio vs PowerSync vs ElectricSQL vs WatermelonDB; auth con Google Sign-In (Better Auth/Lucia vs Supabase Auth vs Firebase Auth); costos de hosting (Fly.io / Railway / Render / Neon).
+- [ ] **Privacidad y tiendas:** eliminación de cuenta, LFPDPPP en México.
+- [ ] **Analítica** (por ahora no) y validación con usuarias (las pruebas las hace el desarrollador).
+
+---
+
+## 17. Preguntas abiertas y notas para agentes
+
+### Ya resueltas
+| # | Pregunta | Resolución |
+|---|---|---|
+| P1 | Margen vs markup | **Markup** (D1) |
+| P5 | ¿Offline obligatorio en v2? | **Sí, offline-first** (D8) |
+| P10 | Monetización | **Freemium con suscripción VIP por Google Play** (D7) |
+| — | Stack de datos en Expo | **expo-sqlite + Drizzle** (D3) |
+| — | ¿Cálculos sencillos en la UI? | Solo de presentación; dinero en BACK (D2) |
+| — | Redondeo | Hacia arriba, por tramos, sobre el precio de venta (D13) |
+| — | Respaldo | Exportar/importar `.db` (D11) |
+| — | Ingredientes semilla | Sin precio (D14) |
+| — | Monorepo en v1 | No; un solo proyecto Expo (D15) |
+| — | Pruebas y analítica | Pruebas propias, sin analítica (D16) |
+| — | Dinero en BD | Entero en centavos (D20) |
+| — | Versión de Expo / Expo Go | SDK fijado + dev build; política en §9.1 (D21) |
+| — | Orden de operaciones del precio | Costo → markup → comisión → IVA → redondeo (§6.1; IVA a validar con contador) |
+| — | Versión del esquema | `PRAGMA user_version` (§12.1) |
+| P4 | Mano de obra y gastos fijos en el MVP | **Sin mano de obra** (D24); gastos fijos simples: % del costo o monto fijo (D23) |
+| — | Creación de ingredientes | Desde la receta, guardados al momento, solo nombre + presentación + precio (D22) |
+| — | Porciones vs piezas | Un solo dato: piezas o porciones que rinde (D25) |
+| — | Huevo y similares (kilo → pieza) | La app estima las piezas por kilo (D26) |
+
+### Abiertas
+**Producto**
+- **P2 — Público objetivo:** ¿solo repostería/comida o cualquier producto casero (manualidades, velas, jabones)? Cambia el lenguaje ("receta" vs "producto") y las unidades.
+- **P3 — Nombre de la app:** afecta dominio, bundle ID y tienda. ¿Se define antes de crear el repositorio?
+- **P13 — Límites del plan gratis (v2):** ¿cuántas recetas/ingredientes? ¿Compartir con marca de agua?
+- **P17 — Variantes de receta:** ver nota N1.
+
+**Técnicas**
+- **P6 — Auth (v2):** ¿servidor propio con inicio de sesión con Google, o un servicio de identidad (Supabase Auth/Firebase) solo para login?
+- **P7 — ¿Habrá versión web** (panel o calculadora pública)?
+- **P8 — ¿Multiusuario/equipos?** cambia el modelo de permisos en v2.
+- **P9 — Plataformas:** ¿Android primero (Google Play) e iOS después, o ambas?
+- **P14 — Suscripción vencida (v2):** ¿la nube queda en solo lectura, con periodo de gracia (¿30 días?) o se borra? *(Recomendación: solo lectura + exportar, nunca borrar de golpe.)*
+- **P16 — ¿Reutilizar la capa de datos de Tienda** o empezar de cero con expo-sqlite + Drizzle?
+- **P18 — Imagen del producto:** confirmar guardado en SQLite (BLOB) frente a archivos sueltos (ver N2).
+
+**Negocio**
+- **P11 — Integración con el catálogo (idea 02) y Tienda:** ¿se comparte cuenta/backend desde ahora?
+- **P12 — Moneda y país:** ¿solo MXN al inicio o multi-moneda en el diseño de datos? *(Recomendación: guardar `currency` en cada monto.)*
+- **P15 — Precio y formato de la suscripción** (v2).
+
+### Notas para agentes
+- **N1 — Variantes de receta:** ver el cuadro "📌 NOTA PARA AGENTES" en §5. Un agente que lea este plan debe **evaluar si agregar variantes es buena idea** antes de cerrar el modelo de recetas, respondiendo las 4 preguntas del cuadro.
+- **N2 — Imagen del producto y respaldo `.db`:** ver el cuadro en §12.1. Validar en la prueba de concepto.
+
+---
+
+## 18. Riesgos
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| Errores de cálculo (dinero real del usuario) | Alto | Decimal, golden tests por tramo de redondeo y modo de venta, ejemplos reales revisados por el desarrollador |
+| Duplicar lógica de dinero en la UI "por rapidez" | Alto | Regla ESLint `no-restricted-imports`, revisión de PRs, adaptadores únicos |
+| Pérdida de datos del usuario gratis (desinstalar) | Medio-alto | Respaldo `.db` en v1, aviso visible en Ajustes; nube en v2 |
+| Importar un `.db` incompatible o corrupto | Medio | Validar versión de esquema, copia automática antes de reemplazar, pruebas de migración |
+| Respaldo `.db` pesado con fotos | Medio | Reducir y comprimir imágenes, miniaturas aparte (N2) |
+| Costos incompletos por ingredientes sin precio | Medio | `completo: false` + avisos "falta precio" en Receta/Resultado/Home |
+| Complejidad del sync en v2 | Medio-alto | Outbox simple, LWW, IDs de cliente y columnas de sync desde v1 |
+| Estados de suscripción (gracia, cuenta en espera, reembolso, restauración) | Medio | RevenueCat + webhook; backend como único que decide el acceso a la nube |
+| Dependencias comprometidas (cadena de suministro npm) | Medio | Lockfile, `npm ci`, versiones fijas, revisar avisos de seguridad |
+| Incompatibilidad de SDK (Expo Go, librerías, actualizaciones) | Medio | Dev build en lugar de Expo Go, SDK fijado, `npx expo install`, `expo-doctor` en CI, actualizar un SDK a la vez (§9.1) |
+| Rechazo en Google Play (target API, permisos de fotos) | Medio | `targetSdkVersion` ≥ 36, *photo picker*, media library solo escritura |
+| Alcance creciente (variantes, sub-recetas, VIP extras…) | Medio | Fases cerradas; v1 publicable antes de v1.x y v2; decidir variantes con la nota N1 |
+| Mercado con competidores con IA | Medio | Diferenciar con MX, simplicidad, historial de precios y recálculo automático |
+| Datos de densidades inexactos | Medio | Permitir densidad personalizada por ingrediente; mostrar la conversión usada |
+| Precio sugerido bajo al no haber mano de obra | Medio | Ganancia por defecto 100% y chips altos (D24); explicar en onboarding que la ganancia paga el trabajo |
+| Estimación de piezas por kilo inexacta (huevo chico vs grande) | Bajo | Mostrar "≈16 pzas por kg (estimado)" en la línea y permitir ajustarlo en el detalle |
+
+---
+
+## 19. Viabilidad de mercado
+
+**Nivel: MEDIA-ALTA — Competencia joven, espacio para diferenciarse.**
+
+Competencia directa:
+- **wokito** (Argentina) — costos de recetas + IA + pedidos + clientes (con planilla)
+- **BakeData** (Argentina) — tortas con mano de obra + gastos fijos + pedidos en la nube
+- **Recetas&Costos, Recetas&CostosPlus, Costeo y Precio de Recetas, KitchenCost, Calcular Costos Recetas** — apps simples de iOS/Android
+
+El dolor es real (no saber cuánto cobrar) pero la mayoría cobra suscripción o está orientada al sur del continente. Poca oferta enfocada a México/hispanos.
+
+### Sugerencias para triunfar
+
+1. **Incluir gastos fijos (luz, gas) de forma sencilla** (% o monto fijo) y una ganancia por defecto que pague el trabajo — es lo que el público olvida, sin la complejidad de wokito/BakeData.
+2. **Recálculo automático:** si sube el precio de la harina, todas las recetas se ajustan solas.
+3. **Conversiones automáticas** (tazas → gramos, kg → ml) que tanto batalla el repostero.
+4. **Entero o por piezas**, con precio por pieza listo para cotizar.
+5. **En español de México** con unidades locales ($ MXN).
+6. **Compartir con foto** (v1.x): la ficha con el precio es útil para cotizar por WhatsApp y puede servir de canal de adquisición.
+7. **A futuro: integrarse con la idea 02** — crea receta → costo → precio → publícala en tu catálogo. Forma una suite.
+8. **Plan gratis con límite de recetas y VIP con nube** (D7, D10): la calculadora básica siempre gratis; la nube y los extras se pagan.
+
+### Prioridad
+
+**#2 — Esfuerzo bajo-medio y dolor de usuario real.** Complemento natural del catálogo. *(El esfuerzo estimado se actualizó de ~40–60 h a ~96–129 h para v1 al incorporar los diferenciadores y la arquitectura preparada para nube; ya reflejado en el README.)*
+
+---
+
+## 20. Ideas para evaluar después
+
+**Pospuestas para después de v1 (revisadas el 2026-10-06):** duplicar receta (aunque el menú ya la prevé), actualizar precios en bloque, aviso de precio mínimo, recordatorio para exportar el respaldo y comisión de apps de entrega como interruptor por receta.
+
+Ideas sin decidir (no están en el alcance):
+- Alerta de **precio mínimo** ("estás vendiendo por debajo de tu costo").
+- Campo opcional de **precio de mercado** para comparar.
+- **Descuentos y mayoreo** (precio por cantidad).
+- **Recordatorio mensual** para actualizar precios de ingredientes (notificación local).
+- Vista de **actualizar precios en bloque** (edición rápida de la lista de ingredientes).
+- **Costo de gas/energía por horneado**.
+- Exportar la ficha también como **PDF**.
+- **Variantes de receta** (ver nota N1).
+
+---
