@@ -1,16 +1,94 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fontSize } from '@/ui/theme';
+import { api, queryKeys } from '@/api';
+import { RecipeCard } from '@/features/recipes/recipe-card';
+import { EmptyState } from '@/ui/empty-state';
+import { IconPlus, IconRecipes } from '@/ui/icons';
+import { PrimaryButton } from '@/ui/primary-button';
+import { filterBySearch } from '@/ui/search';
+import { SearchInput } from '@/ui/search-input';
+import { colors, fontSize, spacing } from '@/ui/theme';
+
+const nuevaReceta = () => router.push('/receta/nueva');
+const verResultado = (id: string) => router.push({ pathname: '/receta/[id]', params: { id } });
 
 export default function RecetasScreen() {
+  const [search, setSearch] = useState('');
+  // Se vuelve a pedir sola cuando otra pantalla guarda algo (invalidateQueries).
+  const { data: recipes, isPending, isError, refetch } = useQuery({
+    queryKey: queryKeys.recipes,
+    queryFn: () => api.listRecipes(),
+  });
+
+  if (isPending) {
+    return <ActivityIndicator style={styles.loading} color={colors.primary} />;
+  }
+
+  if (isError) {
+    return (
+      <EmptyState
+        title="No pudimos cargar tus recetas"
+        action={<PrimaryButton label="Reintentar" onPress={() => refetch()} />}
+      />
+    );
+  }
+
+  if (recipes.length === 0) {
+    return (
+      <EmptyState
+        icon={<IconRecipes size={48} color={colors.textMuted} />}
+        title="Aún no tienes recetas"
+        message="Agrega tu primera receta y te diremos cuánto cobrar."
+        action={
+          <PrimaryButton
+            label="Crear mi primera receta"
+            icon={<IconPlus color={colors.white} />}
+            onPress={nuevaReceta}
+          />
+        }
+      />
+    );
+  }
+
+  const visible = filterBySearch(recipes, search, (r) => r.nombre);
+
   return (
     <View style={styles.container}>
-      <Text style={styles.empty}>Aún no tienes recetas</Text>
+      <View style={styles.top}>
+        <SearchInput value={search} onChangeText={setSearch} placeholder="Buscar receta" />
+        <PrimaryButton
+          label="Nueva receta"
+          icon={<IconPlus color={colors.white} />}
+          onPress={nuevaReceta}
+          style={styles.newButton}
+        />
+      </View>
+
+      <FlatList
+        data={visible}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <RecipeCard recipe={item} onPress={() => verResultado(item.id)} />}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={<Text style={styles.noResults}>No hay recetas con «{search.trim()}»</Text>}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  empty: { fontSize: fontSize.body, color: colors.textMuted },
+  container: { flex: 1 },
+  loading: { flex: 1 },
+  top: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  newButton: { marginTop: spacing.md },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  noResults: {
+    fontSize: fontSize.body,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: spacing.xl,
+  },
 });

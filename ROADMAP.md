@@ -4,8 +4,8 @@
 
 **Nivel de dificultad:** Intermedio-bajo (subió de "Bajo" al incluir gastos fijos, conversiones, unidad de venta, respaldo y arquitectura lista para nube)  
 **Duración estimada:** v1 ~96–129 h · v1.x por funciones (ver [Roadmap](#15-roadmap-y-estimación)) · v2 ~76–106 h (mucho después)  
-**Desarrollo actual:** 0%  
-**Última actualización del plan:** 2026-10-06
+**Desarrollo actual:** ~55% de v1 (pantallas y motor listos; falta persistencia SQLite, respaldo y onboarding; ver §0)  
+**Última actualización del plan:** 2026-10-09
 
 > **Alcance de trabajo actual:** primero se hace **v1** (local, sin login). La v2 (nube/suscripción) se menciona solo para dejar el diseño listo y escalable; pagos, fiscal y publicación en tiendas se verán después de v1.
 
@@ -36,11 +36,31 @@
 
 ---
 
+## 0. Estado actual (2026-10-09)
+
+> Donde un boceto de §14 no coincida con la app, **manda la app** (y las decisiones D27–D42).
+
+**Hecho**
+- **Base:** Expo SDK 57 + Expo Router, TypeScript, estética de Tienda (`src/ui/theme.ts`, íconos lucide, D27), pestañas sin ripple, barra de estado verde, solo tema claro (D34), Toast.
+- **`core` (con pruebas Vitest, 49):** redondeo por tramos, precio de venta (markup + redondeo, entero/piezas), costeo de líneas y receta (conversiones, piezas por kilo, paquete completo, compra inicial), unidades permitidas (D28), comparación de nombres/duplicados.
+- **Ventanilla `ApiClient`** (`src/api/client.ts`) + **adaptador en memoria** (`src/api/memory/`) que calcula todo con `core`; **TanStack Query** en las pantallas. `DATOS_DE_EJEMPLO` en `src/api/index.ts` arranca con o sin datos de ejemplo.
+- **Pantallas:** Recetas (V2), Nueva/Editar receta en 3 pasos con costo en vivo (V3), selector y alta de ingredientes con sugeridos, autocompletar y anti-duplicados (V4), Resultado con ganancia, redondeo, desglose y compra inicial (V5), Ingredientes (V6), Detalle de ingrediente con actualizar precio y eliminar (V7), Ajustes (V9).
+
+**Falta para v1**
+1. **SQLite + `LocalApiAdapter`** (expo-sqlite + Drizzle, migraciones, repositorios): hoy los datos se pierden al recargar. Sustituye a `createMemoryApi` en `src/api/index.ts`; las pantallas no cambian.
+2. **Respaldo `.db`** exportar/importar (§12.2): depende de 1.
+3. **Onboarding** (V1).
+4. **Regla ESLint** `no-restricted-imports` para que la UI no importe `core` (R3).
+5. **Pruebas de migración** con `better-sqlite3` (§6.5) y **dev build / build release** (§9.1, F6).
+6. Pendientes chicos: decidir si el precio es obligatorio al crear un ingrediente (P19), formatear con Prettier (comillas dobles), historial de precios con gráfica (V7, pospuesto), eliminar receta desde Resultado.
+
+---
+
 ## 1. Descripción
 
 App que ayuda a calcular el precio de venta de productos caseros (pasteles, comida, manualidades, etc.). El usuario ingresa la receta con cantidades y precios de cada ingrediente, y la app sugiere un precio justo de venta, ya sea para vender el producto entero o por piezas.
 
-Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + merma + empaque**, con captura rápida (los ingredientes se crean desde la receta), conversiones automáticas (incluido "huevo por kilo → costo por pieza"), en español de México y con recálculo automático cuando cambia el precio de un insumo.
+Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + empaque + lo que se desperdicia**, con captura rápida (los ingredientes se crean desde la receta), conversiones automáticas (incluido "huevo por kilo → costo por pieza"), en español de México y con recálculo automático cuando cambia el precio de un insumo.
 
 ---
 
@@ -60,8 +80,8 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + merm
 | D10 | **La calculadora básica siempre es gratis** | Es el gancho de adquisición; lo VIP son extras |
 | D11 | **Respaldo = exportar/importar el archivo `.db` de SQLite directamente** | Mismo sistema que la app Tienda; incluido en v1 (ver §12.2) |
 | D12 | **Unidad de venta: entero o por piezas** | El usuario elige; si es por piezas, la app usa las piezas que rinde la receta (D25) y sugiere precio por pieza (ver §6.2) |
-| D13 | **Redondeo siempre hacia arriba, por tramos, sobre el precio de lo que se vende** | Configurable en Ajustes (ver §6.3). Se costea con el **último precio de compra** del ingrediente |
-| D14 | **Ingredientes semilla sin precio** | Solo nombre, categoría, unidad y densidad; el precio lo captura el usuario al usarlo por primera vez (ver §12.3) |
+| D13 | **Redondeo siempre hacia arriba, por tramos, sobre el precio de lo que se vende** | Tramos fijos; solo se activa o desactiva (D32, ver §6.3). Se costea con el **último precio de compra** del ingrediente |
+| D14 | **Ingredientes semilla sin precio** | Solo nombre, unidades (compra y uso) y piezas por kilo; el precio lo captura el usuario al usarlo por primera vez (ver §12.3) |
 | D15 | **v1 como un solo proyecto Expo (sin monorepo)** | Carpetas `src/core`, `src/contract`, etc. con regla ESLint; se extraen a paquetes cuando exista el servidor (ver §10) |
 | D16 | **Pruebas hechas por el propio desarrollador; sin analítica por ahora** | No hay pruebas con usuarias reales ni analítica en v1. Por eso los tests automáticos del motor son esenciales (ver §6.5) |
 | D17 | **Botón Compartir + foto opcional del producto** (v1.x) | La foto se guarda dentro de SQLite (reducida) para viajar en el respaldo `.db` (ver §5 y §12) |
@@ -70,11 +90,26 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + merm
 | D20 | **Dinero en BD como entero en centavos** | `precio_compra`, montos de gastos, etc. se guardan en centavos (`INTEGER`); la precisión decimal (4–6 decimales) solo existe en memoria dentro de `core` (ver §6.1) |
 | D21 | **SDK de Expo fijado + dev build, nunca Expo Go de la tienda** | Evita el error "proyecto incompatible con esta versión de Expo Go". Política completa en §9.1 |
 | D22 | **Los ingredientes se crean desde la receta y se guardan en la BD al agregarse** | Solo se pide lo indispensable: **nombre + presentación (cantidad y unidad) + precio** (el precio puede quedar pendiente). Lo demás se infiere o se pregunta solo si hace falta (ver §5.1) |
-| D23 | **Gastos fijos sencillos, con dos modos a elegir** | **% sobre el costo de ingredientes** (por defecto, 10%) o **monto fijo por lote** ($). Valor por defecto en Ajustes y cambio opcional por receta. Sin tabla de gastos mensuales ni horas productivas (ver §6.1) |
+| D23 | **Gastos fijos: un monto en pesos por receta** | Solo **$ por receta** (luz, gas, agua…); se quitó el modo "% del costo" (2026-10-09). Valor por defecto en Ajustes, precargado en el Paso 3 y editable por receta. Sin tabla de gastos mensuales ni horas productivas (ver §6.1) |
 | D24 | **Sin mano de obra** | El trabajo se paga con la ganancia (markup). Por eso la ganancia por defecto es más alta: chips 50 / 100 / 150 / 200 %, por defecto **100%** (ver §6.1) |
 | D25 | **Un solo concepto de rendimiento: "piezas o porciones"** | La receta guarda cuántas piezas rinde (ej. pastel = 12). Ese número se usa en el modo "Por piezas"; no hay un segundo campo de piezas de venta |
 | D26 | **Ingredientes comprados por kilo y usados por pieza: la app estima** | Ej. huevo: el usuario registra "1 kg = $48"; la app estima **≈ 16 piezas por kilo** (dato de la semilla) y calcula **≈ $3.00 por pieza**. El usuario no pesa nada; puede ajustar la estimación si quiere (ver §6.1) |
 | D27 | **Misma estética e íconos que la app Tienda** | Tokens de Tienda (primario azul `#0088ff`, fondo `#F5F5F5`, tarjetas blancas, títulos en negrita) en `src/ui/theme.ts`; íconos `lucide-react-native`. Reemplaza la paleta terracota original de §14.1. Las pestañas no usan el efecto *ripple* de Android (2026-10-08) |
+| D28 | **Tazas y cucharadas solo para lo que se compra por volumen; sin densidad en v1** | Medidas fijas: **1 taza = 240 ml, 1 cda = 15 ml, 1 cdita = 5 ml** (México), y la línea muestra "Se considera 1 taza = 240 ml". Unidades permitidas según cómo se compró: **g/kg → g, kg** (+ pza si tiene piezas por kilo, D26) · **ml/L → ml, L, taza, cda, cdita** · **pza → pza**. Motivo: una taza pesa distinto según el ingrediente (harina ≈120 g, azúcar ≈200 g); un valor único daría hasta 40% de error en el costo. La conversión taza→g con densidad por ingrediente queda como posible mejora (§20). Regla en `src/core/unidades.ts` (2026-10-09) |
+| D29 | **Switch "Cobrar el paquete completo" por línea de receta** | El costeo normal es proporcional (250 g de un kilo de $22 = $5.50; el resto del paquete se paga en otras recetas). Para lo que sobra y se tira (lata de leche condensada abierta, crema), la línea cuesta los **paquetes que se abren**: ⌈cantidad / presentación⌉ × precio. Va por línea, no por ingrediente, porque depende de la receta (2026-10-09) |
+| D30 | **Sin merma en v1** | La app es para personas con conocimientos básicos que quieren vender, no para profesionales; "merma" confunde. Impacto bajo: en repostería casi todo tiene 0% de merma, las recetas caseras se escriben como se compra ("2 plátanos", con cáscara), el desperdicio de sobrantes lo cubre D29 y hay colchón con gastos fijos y ganancia. Agregarla después es fácil (columna con 0 por defecto) (2026-10-09) |
+| D31 | **Sin IVA ni comisión de plataformas en v1** | Son conceptos fiscales y requerían validar con un contador; para quien vende en casa basta con costo + ganancia. Pasan a §20 (2026-10-09) |
+| D32 | **Redondeo: siempre por tramos fijos, solo se activa o desactiva** | Switch "Redondear precio" (activado por defecto) en Ajustes y por receta; tramos fijos $1 / $5 / $10 (§6.3), sin editor ni otros modos (fijo a $5, $0.50, "al más cercano") (2026-10-09) |
+| D33 | **Sin "piezas por defecto" en Ajustes** | Una receta nueva empieza en 1 pieza y se ajusta con el contador (2026-10-09) |
+| D35 | **Una sola ganancia por receta** | `recipes.ganancia_pct` (2026-10-09) |
+| D38 | **Entero o por piezas se elige al crear la receta** | Switch "Vender por piezas" en el Paso 1 (apagado = entero, 1 pieza; encendido = contador desde 2). Resultado ya no tiene selector Entero/Piezas (2026-10-09) |
+| D39 | **Empaque: un solo monto, × piezas** | Campo $ en el Paso 3 ("Empaque" o "Empaque de cada pieza"); costo de empaque = empaque × piezas. El empaque deja de ser un ingrediente (sin `es_empaque` ni "Agregar empaque") (2026-10-09) |
+| D40 | **Sin borradores** | Toda receta guardada aparece en Home; si está incompleta, Home lo avisa ("Falta precio"). El Paso 3 termina con "Guardar y ver precio" (2026-10-09) |
+| D41 | **"Compra inicial" en Resultado** | Fuera del desglose: lo que se gasta comprando cada ingrediente en paquetes completos ("Alcanza para varias recetas"). Base del Plan de producción (V12) (2026-10-09) |
+| D42 | **Un ingrediente no se repite en una receta** | El selector marca "Ya agregado"; BACK lo rechaza (`validarSinRepetidos`) (2026-10-09) |
+| D36 | **Ganancia con chips + "Otro", sin slider** | 50 / 100 / 150 / 200 % y "Otro" para escribir; el slider era un tercer control para el mismo dato y difícil de atinar con el dedo (2026-10-09) |
+| D37 | **Sin categorías en v1** | En v1 se capturaban sin usarse (Home no filtra por categoría) y no había dónde crearlas o editarlas. Con pocas recetas, el buscador basta. Llegan completas en v1.x (crear/editar + filtros), junto con duplicar y favoritos (2026-10-09) |
+| D34 | **Solo tema claro en v1** | La estética (D27) no tiene modo oscuro y diseñarlo es trabajo doble; `app.json` fija `userInterfaceStyle: "light"`. Modo oscuro pasa a §20 (2026-10-09) |
 
 ---
 
@@ -102,7 +137,7 @@ La línea se traza por **qué tipo de número es**, no por qué tan simple es la
 **Regla práctica:** *si es dinero que se muestra o se guarda, lo calcula BACK; si es solo presentación, puede hacerlo la UI.*
 
 **Por qué esta regla:**
-1. Lo "sencillo" no se queda sencillo: `cantidad × precio` pronto incluye merma, conversión y redondeo, y la fórmula acaba en dos sitios.
+1. Lo "sencillo" no se queda sencillo: `cantidad × precio` pronto incluye paquetes completos, conversión y redondeo, y la fórmula acaba en dos sitios.
 2. Si la UI y el cálculo guardado difieren por un centavo, el usuario pierde confianza en una app de dinero.
 3. Los decimales flotantes fallan (`0.1 + 0.2 = 0.30000000000000004`).
 4. En v1 cumplirla no cuesta nada: el "BACK" local responde en milisegundos y no hay red.
@@ -125,19 +160,19 @@ En v1 no hay servidor, pero R3 se cumple igual con un **"backend embebido"**:
 ### v1 — MVP local (SQLite, sin login, gratis)
 - Recetas, ingredientes (catálogo propio, **creados desde la receta**), costo por ingrediente, costo total, piezas o porciones que rinde.
 - **Unidad de venta:** vender entero o por piezas (usa las piezas de la receta y sugiere precio por pieza).
-- Gastos fijos (% del costo o monto fijo), merma, empaque. **Sin mano de obra** (D24).
+- Gastos fijos (% del costo o monto fijo), empaque, "cobrar el paquete completo" por línea (D29). **Sin mano de obra** (D24) ni merma (D30).
 - Precio sugerido con **markup**, **redondeo hacia arriba por tramos**.
 - Historial de precios de ingredientes y **recálculo automático** de recetas afectadas.
-- Conversiones de unidades (kg↔g, l↔ml, taza/cda/cdita↔g/ml con densidad por ingrediente, **kg↔pieza con piezas por kilo estimadas**, ej. huevo).
+- Conversiones de unidades (kg↔g, L↔ml, taza/cda/cdita↔ml con medidas fijas, **kg↔pieza con piezas por kilo estimadas**, ej. huevo). Sin taza↔g (D28).
 - **Ingredientes sugeridos (semilla) sin precio**; aviso de "falta precio" mientras un ingrediente no tenga precio.
 - **Exportar / importar respaldo** (archivo `.db`).
-- Ajustes: nombre del negocio, ganancia (markup) por defecto, redondeo, gastos fijos por defecto (% o monto), piezas por defecto, moneda (MXN), tema.
+- Ajustes: nombre del negocio, contacto, ganancia (markup) por defecto, redondear precio (sí/no), gastos fijos por defecto (% o monto). Moneda siempre MXN; solo tema claro (D34).
 - Funciona 100% offline.
 
 ### v1.x — Mejoras sin servidor (por funciones, sin orden fijo)
 - **Compartir** (imagen con precio) + **foto opcional del producto**.
 - **Plan de producción** de una receta ("voy a hacer N").
-- Duplicar receta, categorías, favoritos.
+- Duplicar receta, categorías (crear/editar + filtros en Home e Ingredientes, D37), favoritos.
 - Lista de compras con varias recetas.
 - Sub-recetas (después de evaluar).
 
@@ -162,14 +197,13 @@ En v1 no hay servidor, pero R3 se cumple igual con un **"backend embebido"**:
 
 **Ampliadas (diferenciadores):**
 - **Catálogo de ingredientes reutilizable:** se captura "Harina, 1 kg, $22" una vez (desde la propia receta) y se usa en N recetas.
-- **Merma (%)** por ingrediente (cáscaras, desperdicio), opcional.
+- **Cobrar el paquete completo** (switch por línea): para lo que sobra y se tira (lata de leche condensada abierta, crema), la línea cuesta los paquetes que se abren (D29).
 - **Gastos fijos sencillos** (luz, gas, etc.): el usuario elige **% sobre el costo de ingredientes** o **monto fijo por lote**; sin cálculos mensuales.
 - **Empaque** como línea de costo.
 - **Unidad de venta (entero o por piezas):** si se vende entero, la app calcula el precio sugerido del lote; si se vende por piezas, usa las piezas que rinde la receta y sugiere el precio por pieza.
 - **Escenarios de precio:** mover la ganancia y ver al instante precio, ganancia por pieza y por lote.
 - **Recálculo automático** al cambiar un precio de ingrediente + aviso de impacto ("esto afecta 7 recetas").
 - **Redondeo comercial** hacia arriba por tramos.
-- **Comisión de plataformas / IVA** opcionales.
 - **Ingredientes sugeridos** sin precio y aviso de precio pendiente.
 - **Respaldo:** exportar e importar el archivo de datos.
 
@@ -181,13 +215,11 @@ Al agregar un ingrediente que no existe, se crea **ahí mismo** y se **guarda en
 
 | Dato | ¿Se pide? | Por qué |
 |---|---|---|
-| **Nombre** | ✅ Obligatorio | Identificarlo. Si coincide con un sugerido (semilla), se toman sus datos (categoría, densidad, piezas por kilo) |
+| **Nombre** | ✅ Obligatorio | Identificarlo. Si coincide con un sugerido (semilla), se toman sus datos (unidad de compra y de uso, piezas por kilo) |
 | **Presentación** (cantidad + unidad, ej. 1 kg, 225 g, 12 pza) | ✅ Obligatorio | Sin esto no se puede calcular el costo por gramo/ml/pieza |
 | **Precio** | ✅ Se pide, pero **puede quedar pendiente** ("Ahora no") | Si falta, la receta muestra "falta precio" y costo incompleto |
 | ¿Es empaque? | ❌ Se infiere | Es empaque si se agregó desde la sección "Empaque" de la receta |
-| Categoría | ❌ Opcional | Se toma de la semilla o queda "Sin categoría"; editable en el detalle |
-| Merma % | ❌ Opcional (0 por defecto) | Solo en "Más opciones" o en el detalle |
-| Densidad (g/ml) | ❌ Solo si hace falta | Se pregunta **una vez** si la receta usa tazas/cucharadas y el ingrediente se compra por peso (o al revés) y no hay dato de semilla: "¿Cuánto pesa aprox. 1 taza de X?" |
+| Densidad (g/ml) | ❌ No en v1 (D28) | Lo comprado por peso se usa por peso; tazas y cucharadas solo para lo comprado por volumen |
 | Piezas por kilo | ❌ Solo si hace falta | Se toma de la semilla (huevo ≈ 16). Si no hay dato y la receta lo usa por pieza, se pregunta una vez: "¿Cuántas piezas trae aprox. un kilo?" |
 
 - Si el nombre se parece a uno que ya existe, se avisa: "Ya tienes «Harina de trigo». ¿Usar ese?".
@@ -230,7 +262,7 @@ Al agregar un ingrediente que no existe, se crea **ahí mismo** y se **guarda en
 
 ### 6.1 Reglas numéricas y fórmulas
 - Dinero con librería decimal (`decimal.js` o `big.js`), **nunca** `number` flotante.
-- Cantidades siempre se convierten a **unidad base** (g, ml, pza) antes de calcular. Entre tipos distintos: masa↔volumen con `densidad_g_ml`; masa↔pieza con `piezas_por_kg` (1 pza = 1000 / piezas_por_kg g). Volumen↔pieza no se admite ("unidad no compatible").
+- Cantidades siempre se convierten a **unidad base** (g, ml, pza) antes de calcular. Dentro del volumen, medidas fijas: 1 taza = 240 ml, 1 cda = 15 ml, 1 cdita = 5 ml. Entre tipos distintos solo masa↔pieza con `piezas_por_kg` (1 pza = 1000 / piezas_por_kg g). Masa↔volumen y volumen↔pieza no se admiten (D28); la UI solo ofrece las unidades permitidas.
 - Se mantiene precisión interna (4–6 decimales) y se **redondea solo al final** (resultado mostrado).
 - Dinero guardado en BD como **entero en centavos** (D20); nunca como float. Porcentajes guardados como string decimal (`"60"`, `"12.5"`).
 - Se costea con el **último precio de compra** del ingrediente; el historial es de consulta.
@@ -244,14 +276,20 @@ Comprado por kilo, usado por pieza (D26):
   costo_por_pieza_ing   = (precio_compra / kg_presentacion) / piezas_por_kg
                           (ej. huevo 1 kg a $48, ≈16 pzas/kg  →  $48 / 16 = $3.00 por pieza)
 
-costo_linea             = cantidad_usada_en_base × costo_por_unidad_base / (1 − merma%)
+costo_linea (normal)    = cantidad_usada_en_base × costo_por_unidad_base
+                          (consumo proporcional: el resto del paquete se usa en otras recetas)
 
-costo_ingredientes      = Σ costo_linea  de las líneas que NO son empaque (es_empaque = false)
-costo_empaque           = Σ costo_linea  de las líneas que SÍ son empaque (es_empaque = true)
+costo_linea (paquete completo, D29)
+                        = ⌈cantidad_usada_en_base / cantidad_presentacion_en_base⌉ × precio_compra
+                          (ej. leche condensada, lata de 387 g a $28: usar 200 g → 1 lata = $28;
+                           usar 500 g → 2 latas = $56)
 
-costo_gastos_fijos (D23), según el modo elegido:
-  modo "porcentaje"     = costo_ingredientes × gastos_fijos_pct      (ej. $180 × 10% = $18)
-  modo "monto"          = gastos_fijos_monto (fijo por lote)          (ej. $20)
+(Sin merma, D30.)
+
+costo_ingredientes      = Σ costo_linea
+costo_empaque           = empaque × piezas                           (D39; entero: piezas = 1)
+costo_gastos_fijos      = gastos_fijos (pesos por receta, D23)
+compra_inicial          = Σ costo_linea con paquete completo         (informativo, D41)
 
 COSTO_TOTAL (lote)      = costo_ingredientes + costo_gastos_fijos + costo_empaque
 costo_por_pieza         = COSTO_TOTAL / piezas            (piezas = lo que rinde la receta, D25)
@@ -260,20 +298,14 @@ costo_por_pieza         = COSTO_TOTAL / piezas            (piezas = lo que rinde
 
 Precio sugerido (markup sobre el costo):
   P = COSTO_TOTAL × (1 + ganancia%)         ej. C=100, ganancia 100% → P=200
-
-Con comisión de plataforma c (% del precio que se queda la plataforma):
-  P = COSTO_TOTAL × (1 + ganancia%) / (1 − c)
-Con IVA opcional i:
-  P_final = P × (1 + i)
 ```
 
-**Orden de las operaciones (propuesta; validar el IVA con un contador, §16):**
-1. Costo → 2. markup → 3. comisión → 4. IVA → 5. **redondeo al final**, sobre el precio que paga el cliente (para que el precio mostrado siempre sea "redondo").
-- Ganancia real tras redondear: `ganancia = P_redondeado / (1 + i) × (1 − c) − COSTO_TOTAL`.
+**Orden de las operaciones:** 1. Costo → 2. markup → 3. **redondeo al final** (si está activado), sobre el precio que paga el cliente. Sin IVA ni comisión de plataformas (D31).
+- Ganancia real tras redondear: `ganancia = P_redondeado − COSTO_TOTAL`; se muestra como monto y porcentaje sobre el costo ("+$337 (151.1% sobre tu costo)").
 
 **Validaciones del motor (BACK rechaza con `fieldErrors`):**
-- `0 ≤ merma% < 100` (recomendado tope de 90%) · `0 ≤ comisión% < 100` · `IVA% ≥ 0` · `ganancia% ≥ 0`.
-- `gastos_fijos_pct ≥ 0` · `gastos_fijos_monto ≥ 0` · `piezas_por_kg > 0` (si existe).
+- `ganancia% ≥ 0`.
+- `gastos_fijos ≥ 0` · `empaque ≥ 0` · `piezas_por_kg > 0` (si existe) · sin ingredientes repetidos (D42) · por piezas ⇒ `piezas ≥ 2`, entero ⇒ `piezas = 1` (D38).
 - `piezas ≥ 1`, `cantidad > 0`, `cantidad_presentacion > 0`.
 
 **Ganancia por defecto (D24):** como el costo ya no incluye mano de obra, la ganancia tiene que pagar el trabajo. Chips **50 / 100 / 150 / 200 %** + personalizado; por defecto **100%** (cobrar el doble de lo que cuesta). *Validar estos valores en la investigación de competidores y hábitos de precio (§16).*
@@ -286,12 +318,12 @@ Con IVA opcional i:
 | **Por piezas** (N piezas) | `P_pieza = (COSTO_TOTAL / N) × (1 + ganancia%)` → se redondea **por pieza** | Precio por pieza y total = N × precio redondeado |
 
 - N = las **piezas o porciones** que rinde la receta (D25). Si en Resultado se cambia (ej. cortar 16 en vez de 12), al guardar se actualiza ese mismo dato de la receta; no existe un segundo campo.
-- Cada modo puede tener su propia ganancia y empaque extra (ej. cajita por pieza); se guardan en `recipes` como `ganancia_entero_pct`, `ganancia_piezas_pct` y `empaque_extra_pieza` (ver §12.1). En modo piezas: `costo_pieza = COSTO_TOTAL / N + empaque_extra_pieza`.
+- **Una sola ganancia por receta** para ambos modos (D35); si se quiere cobrar más por pieza, se sube la ganancia. La cajita por pieza se captura como una línea de empaque normal (Paso 3), no como "empaque extra por pieza".
 - La app siempre muestra la **ganancia real** tras el redondeo.
 
 ### 6.3 Redondeo
 - **Siempre hacia arriba** por defecto (para no perder margen), aplicado al **precio de lo que se vende** (la pieza o el entero), nunca al costo.
-- **Automático por tramos** (valor por defecto, ajustable en Ajustes), según el precio antes de redondear:
+- **Siempre automático por tramos** (D32), según el precio antes de redondear. Lo único que se elige es si se redondea o no (switch "Redondear precio", activado por defecto, en Ajustes y por receta en Resultado):
 
 | Precio antes de redondear | Se redondea hacia arriba a |
 |---|---|
@@ -300,8 +332,8 @@ Con IVA opcional i:
 | `p ≥ $500` | $10 |
 
 - Los límites son **intervalos semiabiertos**: $50.00 exacto cae en el tramo de $5; $500.00 exacto cae en el de $10. Si el precio ya es múltiplo del tramo, no se mueve ($500 → $500).
-- Los tramos se guardan en Ajustes (`settings.redondeo_tramos_json`) para poder editarlos; el valor por defecto es la tabla de arriba.
-- Otras opciones: fijo ($1, $5, $10, $0.50), "al más cercano" o "sin redondeo".
+- Los tramos son **fijos** (no se editan en v1); `src/core/redondeo.ts` ya los recibe como parámetro, así que hacerlos editables después no cambia el motor.
+- Sin otros modos (fijo a $5/$10/$0.50, "al más cercano"): se quitaron por simplicidad (D32).
 
 ### 6.4 Ejemplo (pastel, rinde 12 piezas)
 Ingredientes $180 + gastos fijos 10% de ingredientes $18 + empaque $25 = **COSTO_TOTAL $223**. Ganancia 150%:
@@ -316,7 +348,7 @@ Ingredientes $180 + gastos fijos 10% de ingredientes $18 + empaque $25 = **COSTO
 
 ### 6.5 Estrategia de pruebas
 Como las pruebas las hace el propio desarrollador (D16), los tests automáticos del motor son la red de seguridad:
-- **Golden tests (esenciales):** casos con respuesta conocida ("250 g de harina a $22/kg = $5.50"; el ejemplo de arriba; cada tramo de redondeo **y sus límites exactos** ($49.99, $50.00, $499.99, $500.00); ingredientes sin precio; empaque no contado dos veces; gastos fijos en modo % y en modo monto; huevo comprado por kilo y usado por pieza ($48/kg, 16 pzas/kg → 4 pzas = $12.00); validaciones de merma/comisión).
+- **Golden tests (esenciales):** casos con respuesta conocida ("250 g de harina a $22/kg = $5.50"; el ejemplo de arriba; cada tramo de redondeo **y sus límites exactos** ($49.99, $50.00, $499.99, $500.00); ingredientes sin precio; empaque no contado dos veces; gastos fijos en modo % y en modo monto; huevo comprado por kilo y usado por pieza ($48/kg, 16 pzas/kg → 4 pzas = $12.00); "cobrar el paquete completo" (lata de 387 g a $28: 200 g → $28, 387 g → $28, 500 g → $56); redondeo desactivado (precio sin mover); validaciones).
 - **Pruebas de migración (esenciales):** una base antigua con datos debe abrir y migrar sin perder nada tras una actualización; también al importar un respaldo de una versión anterior.
   - `expo-sqlite` es nativo y **no corre en Node/Vitest**. Por eso las migraciones (los mismos archivos `.sql` que genera `drizzle-kit`) se prueban en Vitest sobre **`better-sqlite3`** (o `node:sqlite`), con bases de ejemplo guardadas en `tests/fixtures/`.
   - Además, una prueba manual en el dispositivo antes de cada release: instalar la versión anterior, crear datos, actualizar y verificar.
@@ -468,7 +500,7 @@ La regla R3 ya se cumple en espíritu: los componentes llaman a `addSale` o `reg
 | Datos por vista | **TanStack Query** | Fetch por pantalla, caché, invalidación, paginación infinita; funciona igual con adaptador Local o Http |
 | Formularios | **react-hook-form + zod** | Lista dinámica de ingredientes con validación |
 | Listas | **FlashList** | Rendimiento en listas largas |
-| Preferencias de UI | **MMKV** (opcional) | Tema, onboarding visto; los datos de negocio van en SQLite |
+| Preferencias de UI | **MMKV** (opcional) | Onboarding visto; los datos de negocio van en SQLite |
 | Respaldo `.db` (v1) | `expo-file-system`, `expo-sharing`, `expo-document-picker` | Exportar el archivo, compartirlo y elegir uno para importar (mismo enfoque que Tienda) |
 | Foto y Compartir (v1.x) | `expo-image-picker`, `expo-image-manipulator`, `react-native-view-shot`, `expo-sharing`, `expo-media-library` | Tomar/elegir foto, reducirla, generar la imagen de la ficha, compartirla y guardarla en galería. **Permisos:** usar el *photo picker* del sistema (no pide permiso de galería) y `expo-media-library` solo con permiso de **escritura**; Google Play restringe `READ_MEDIA_IMAGES` a apps cuya función central sea la galería |
 | Estilos / UI | Tokens de diseño propios + componentes propios (alternativa: NativeWind o Tamagui) | Control visual y consistencia |
@@ -622,14 +654,14 @@ api.previewRecipe({
 | Nueva/Editar receta — costo en vivo | `api.previewRecipe(draft)` (con *debounce*) | Desglose calculado, sin guardar, con `completo` y `faltantes` |
 | Nueva/Editar receta — guardar | `api.saveRecipe(draft)` | Receta guardada + totales |
 | Selector de ingrediente | `api.listIngredients({ q, cursor })` · `api.listSuggestedIngredients({ q })` | Ingredientes propios con costo por unidad; sugeridos (semilla, sin precio) |
-| Crear ingrediente desde la receta / precio inicial | `api.saveIngredient({ nombre, presentacion, precio? , esEmpaque? })` | Ingrediente guardado en BD al momento (D22) + si falta densidad o piezas por kilo para la unidad usada |
+| Crear ingrediente desde la receta / precio inicial | `api.saveIngredient({ nombre, presentacion, precio? , esEmpaque? })` | Ingrediente guardado en BD al momento (D22) + sus `unidadesPermitidas` (D28) |
 | Resultado | `api.getPricing(recetaId)` | Desglose completo, modo de venta guardado y precio sugerido |
-| Resultado — simulador | `api.previewPricing(recetaId, { venta: { modo, piezas }, ganancia, redondeo })` | El mismo desglose con otros parámetros, sin guardar: precio del lote o precio por pieza y total, ganancia real |
-| Resultado — guardar configuración de venta | `api.saveSaleOptions(recetaId, { venta, ganancia, redondeo })` | Confirmación |
+| Resultado — simulador | `api.previewPricing(recetaId, { venta: { modo, piezas }, ganancia, redondear })` | El mismo desglose con otros parámetros, sin guardar: precio del lote o precio por pieza y total, ganancia real |
+| Resultado — guardar configuración de venta | `api.saveSaleOptions(recetaId, { venta, ganancia, redondear })` | Confirmación |
 | Ingredientes (catálogo) | `api.listIngredients({ q, cursor, soloSinPrecio })` | Lista con costo por unidad y nº de recetas que lo usan |
 | Detalle de ingrediente | `api.getIngredient(id)` · `api.getPriceHistory(id)` · `api.listRecipesUsing(id)` | Datos, historial de precios, recetas afectadas |
 | Actualizar precio de ingrediente | `api.updateIngredient(id, datos)` | Ingrediente + `impacto: {recetasAfectadas, deltaPromedio}` |
-| Ajustes | `api.getSettings()` / `api.updateSettings()` | Negocio, ganancia por defecto, redondeo, gastos fijos por defecto (modo + valor), piezas por defecto, tema |
+| Ajustes | `api.getSettings()` / `api.updateSettings()` | Negocio, ganancia por defecto, redondear (sí/no), gastos fijos por defecto (modo + valor) |
 | Unidades | `api.listUnits()` | Catálogo de unidades y conversiones (caché larga) |
 | *(v1.x)* Foto del producto | `api.saveRecipeImage(recetaId, imagen)` · `api.removeRecipeImage(recetaId)` · `api.getRecipeImage(recetaId)` | Guardar (reducida), quitar y leer la imagen |
 | *(v1.x)* Compartir | `api.getShareCard(recetaId, opciones)` | Textos y números ya formateados para pintar la ficha, según lo que el usuario decida incluir |
@@ -652,38 +684,38 @@ En v2 las mismas funciones se traducen a endpoints HTTP (`GET /recipes`, `POST /
 Esquema lógico (SQLite en v1, PostgreSQL en v2; mismo diseño). Todas las tablas sincronizables llevan: `id` (UUIDv7), `created_at`, `updated_at`, `deleted_at` (borrado lógico), `version`; en v2 además `user_id`.
 
 ```
-settings            (fila única: nombre_negocio, contacto, moneda, ganancia_default_pct [100],
-                     piezas_default, redondeo_modo[auto_tramos|fijo|ninguno], redondeo_valor,
-                     redondeo_direccion[arriba|cercano], redondeo_tramos_json,
-                     gastos_fijos_modo[porcentaje|monto] [porcentaje], gastos_fijos_valor [10],
-                     iva_pct, comision_pct, tema)
-                     -- gastos_fijos_valor: % si modo = porcentaje; centavos si modo = monto
+settings            (fila única: nombre_negocio, contacto, moneda ['MXN'], ganancia_default_pct [100],
+                     redondear [true],
+                     gastos_fijos_centavos [0])
+                     -- moneda: dato interno, siempre MXN en v1 (no aparece en Ajustes)
+                     -- sin IVA/comisión (D31), tramos fijos (D32), piezas iniciales = 1 (D33), solo tema claro (D34)
 
 units               (id, codigo, tipo[masa|volumen|pieza], factor_a_base)              -- catálogo del sistema
 
-ingredients         (id, nombre, categoria NULL, unidad_compra, cantidad_presentacion,
-                     precio_compra_centavos NULL, merma_pct [0], densidad_g_ml NULL,
-                     piezas_por_kg NULL, es_empaque, ...sync)
+ingredients         (id, nombre, unidad_compra, cantidad_presentacion,
+                     precio_compra_centavos NULL, piezas_por_kg NULL, unidad_habitual, ...sync)
+                     -- sin merma_pct (D30) ni densidad_g_ml (D28); si algún día se agregan,
+                     --   una columna con valor por defecto no cambia ningún cálculo previo
                      -- obligatorios al crear: nombre, unidad_compra, cantidad_presentacion (D22)
                      -- precio_compra_centavos NULL = "falta precio"
                      -- piezas_por_kg: estimación (semilla o usuario), ej. huevo ≈ 16 (D26)
 
 ingredient_price_history (id, ingredient_id, precio_compra_centavos, cantidad_presentacion, vigente_desde)
 
-recipes             (id, nombre, categoria, piezas, notas,
-                     estado[borrador|activa],
-                     modo_venta[entero|piezas],
-                     ganancia_entero_pct NULL, ganancia_piezas_pct NULL,
-                     empaque_extra_pieza_centavos NULL,
-                     gastos_fijos_modo NULL, gastos_fijos_valor NULL,
-                     redondeo_modo NULL, redondeo_valor NULL,
+recipes             (id, nombre, notas,
+                     vender_por_piezas [false], piezas [1],
+                     empaque_centavos [0], gastos_fijos_centavos [0],
+                     ganancia_pct, redondear,
                      precio_revisado_en NULL, ...sync)
-                     -- piezas = piezas o porciones que rinde (D25); se usa también en el modo "Por piezas"
-                     -- ganancia / gastos fijos / redondeo NULL = usar los de Ajustes
-                     -- estado = borrador: no aparece en Home salvo en el filtro "Borradores"
+                     -- entero: piezas = 1; por piezas: piezas ≥ 2 (D38); empaque × piezas (D39)
+                     -- ganancia / redondeo / gastos fijos se copian de Ajustes al crearla
+                     -- sin estado borrador (D40)
                      -- precio_revisado_en: última vez que el usuario vio el Resultado (aviso "precio cambió")
 
-recipe_items        (id, recipe_id, ingredient_id, cantidad, unidad, orden, ...sync)
+recipe_items        (id, recipe_id, ingredient_id, cantidad, unidad,
+                     cobrar_paquete_completo [false], orden, ...sync)
+                     -- UNIQUE (recipe_id, ingredient_id): sin repetidos (D42)
+                     -- cobrar_paquete_completo: la línea cuesta los paquetes que se abren (D29)
                      -- v1.x+: sub-recetas = columna subrecipe_id NULL (ver D19)
 
 recipe_price_snapshots (id, recipe_id, costo_total_centavos, precio_sugerido_centavos,
@@ -726,7 +758,7 @@ Mismo sistema que la app Tienda (ver §8): se exporta e importa el archivo de SQ
 
 ### 12.3 Ingredientes semilla (sugeridos), sin precio (D14)
 
-- Se distribuyen en un archivo `src/seed/ingredientes.json` con: nombre, categoría, unidad habitual, densidad (g/ml, para convertir tazas), **piezas por kilo aproximadas** (para lo que se compra por kilo y se usa por pieza: huevo ≈ 16, limón, plátano, etc.) y si es empaque. **Sin precios** (cada lugar tiene precios distintos).
+- Se distribuyen en un archivo `src/seed/ingredientes.json` con: nombre, unidad de compra, unidad habitual de uso, **piezas por kilo aproximadas** (para lo que se compra por kilo y se usa por pieza: huevo ≈ 16, limón, plátano, etc.) y si es empaque. **Sin precios** (cada lugar tiene precios distintos).
 - No se precargan en la base: aparecen en el selector como **"Sugeridos"**. Al usar uno por primera vez, la app abre el formulario "¿Cuánto pagaste?" (presentación y precio) y lo crea en la base del usuario.
 - Mientras un ingrediente no tenga precio, las recetas muestran "falta precio" y el costo se marca como incompleto.
 - **Qué ingredientes incluir** queda como investigación (ver §16).
@@ -822,7 +854,7 @@ Google Play ofrece **periodo de gracia** y **cuenta en espera** para cobros fall
 ### 14.1 Lineamientos de diseño
 
 - **Tono visual:** limpio y confiable (maneja dinero), con la misma estética que la app Tienda (D27).
-- **Paleta (tokens en `src/ui/theme.ts`; modo oscuro por definir):**
+- **Paleta (tokens en `src/ui/theme.ts`; solo tema claro en v1, D34):**
   - Primario: azul `#0088ff`
   - Fondo: gris claro `#F5F5F5`
   - Superficie/tarjetas: blanco `#FFFFFF` · bordes `#EEEEEE`
@@ -886,9 +918,10 @@ Datos: `api.getSettings()` · `api.updateSettings()`. "Omitir" usa los valores p
 │   Recetas     Ingredientes   │
 └──────────────────────────────┘
 ```
-Textos y acciones: buscador ("Buscar receta"), filtro "Borradores" (recetas con `estado = borrador`), FAB "＋ Nueva receta", swipe → Duplicar / Eliminar, confirmación de eliminar ("¿Eliminar «Pastel de chocolate»? Esta acción no se puede deshacer. [Cancelar] [Eliminar]", con *undo* breve). **Estado vacío:** ilustración + "Aún no tienes recetas" + botón "Crear mi primera receta".
+Textos y acciones: buscador ("Buscar receta"), botón "＋ Nueva receta" bajo el buscador (estilo Tienda), sin filtro de borradores (D40), swipe → Duplicar / Eliminar, confirmación de eliminar ("¿Eliminar «Pastel de chocolate»? Esta acción no se puede deshacer. [Cancelar] [Eliminar]", con *undo* breve). **Estado vacío:** ilustración + "Aún no tienes recetas" + botón "Crear mi primera receta".
 
 #### V3. Nueva / Editar receta (stepper de 3 pasos)
+> **Implementado distinto al boceto:** Paso 1 = nombre + switch "Vender por piezas" (D38); Paso 2 = botones "Crear ingrediente" / "Agregar ingrediente" arriba, costo en vivo por línea y total; Paso 3 = Empaque ($, × piezas, D39) + Gastos fijos ($, D23) + Notas; botón final "Guardar y ver precio" (sin borradores, D40). Editar receta reutiliza el mismo formulario (`RecipeWizard`).
 ```
 Paso 1: Datos              Paso 2: Ingredientes          Paso 3: Empaque y gastos
 ┌──────────────────────┐   ┌──────────────────────────┐   ┌───────────────────────┐
@@ -897,11 +930,11 @@ Paso 1: Datos              Paso 2: Ingredientes          Paso 3: Empaque y gasto
 │ [ ＋ Agregar foto ]  │   │ Huevo     4 pza   $12.00 │   │ [ Caja pastel  $25 ]  │
 │ Nombre               │   │   ≈16 pzas por kg (est.) │   │ [＋ Agregar empaque]  │
 │ [Pastel chocolate  ] │   │ Azúcar    200 g  ⚠ falta │   │ Gastos fijos          │
-│ Categoría (opcional) │   │          precio          │   │ (luz, gas…)           │
-│ [Pasteles ▾]         │   │ [＋ Agregar ingrediente] │   │ [% del costo✓][Monto] │
-│ ¿Cuántas piezas o    │   │                          │   │ [ 10 % ] = $18.00     │
-│ porciones rinde?     │   │ Costo ingredientes       │   │ (de Ajustes; cámbialo │
-│ [−]  12  [＋]        │   │ $180.00 (en vivo)        │   │  solo para esta receta│
+│ ¿Cuántas piezas o    │   │          precio          │   │ (luz, gas…)           │
+│ porciones rinde?     │   │ [＋ Agregar ingrediente] │   │ [% del costo✓][Monto] │
+│ [−]   1  [＋]        │   │                          │   │ [ 10 % ] = $18.00     │
+│                      │   │ Costo ingredientes       │   │ (de Ajustes; cámbialo │
+│                      │   │ $180.00 (en vivo)        │   │  solo para esta receta│
 │                      │   │ ⚠ Costo incompleto: falta│   │ Notas                 │
 │                      │   │ el precio de Azúcar      │   │ [                   ] │
 │ [Siguiente]          │   │ [Atrás]   [Siguiente]    │   │ [Ver resultado →]     │
@@ -912,53 +945,40 @@ Paso 1: Datos              Paso 2: Ingredientes          Paso 3: Empaque y gasto
 - **"＋ Agregar empaque"** abre el mismo selector (V4); lo que se crea desde aquí queda marcado como empaque automáticamente.
 - El costo de cada línea y el subtotal **vienen de `api.previewRecipe`** (debounce); la UI solo pinta.
 - **Foto (v1.x):** "＋ Agregar foto" abre una hoja con **Tomar foto · Elegir de la galería · Quitar foto · Cancelar**; texto de ayuda "Se guarda reducida para ahorrar espacio". "Elegir de la galería" usa el *photo picker* del sistema (no pide permiso); solo "Tomar foto" pide permiso: "Necesitamos acceso a tu cámara para tomar la foto del producto".
-- "＋ Agregar ingrediente" abre el selector (V4). Si no existe, se crea ahí mismo y se guarda en la BD en ese momento (D22, §5.1).
-- Selector de unidad por línea (g, kg, ml, l, taza, cda, cdita, pza) con conversión resuelta en BACK. Si el ingrediente se compra por kilo y se usa por pieza, la línea muestra la estimación usada ("≈16 pzas por kg"). Swipe en una línea → Eliminar.
+- Arriba de la lista, dos botones: **"Crear ingrediente"** (abre "Nuevo ingrediente", V4) y **"Agregar ingrediente"** (abre la lista de mis ingredientes, V4). Lo creado se guarda en la BD en ese momento (D22, §5.1).
+- Cada línea tiene el switch **"Cobrar el paquete completo"** (D29).
+- Selector de unidad por línea con **solo las unidades permitidas** para ese ingrediente (D28), conversión resuelta en BACK. Con taza/cda/cdita la línea muestra "Se considera 1 taza = 240 ml". Si el ingrediente se compra por kilo y se usa por pieza, la línea muestra la estimación usada ("≈16 pzas por kg"). Swipe en una línea → Eliminar.
 - Validación inline (nombre obligatorio, piezas ≥ 1, cantidades > 0); guardado automático como borrador al salir (`saveRecipe` con `estado: "borrador"`; "Ver resultado" la guarda como `activa`); al cancelar con cambios: "¿Descartar cambios? [Seguir editando] [Descartar]".
 
-#### V4. Selector de ingrediente (bottom sheet)
+#### V4. Selector de ingrediente (modal que sube desde abajo)
+Dos modos, uno por cada botón del Paso 2:
 ```
-┌──────────────────────────────┐
-│ Agregar ingrediente          │
-│ [🔍 Buscar ingrediente     ] │
-│ [Mis ingredientes][Sugeridos]│
-│ ───────────────────────────  │
-│ Harina de trigo   $0.022/g   │
-│ Huevo             $3.00/pza  │
-│ Azúcar            ⚠ sin precio│
-│ ───────────────────────────  │
-│ [＋ Crear «chocolate»]       │  ← usa lo escrito en el buscador
-│ Cancelar                     │
-└──────────────────────────────┘
-
-Hoja "¿Cuánto pagaste?" (al crear, o al usar un sugerido por primera vez)
-┌──────────────────────────────┐
-│ Nombre                       │
-│ [ Mantequilla              ] │  ← ya viene escrito
-│ ¿Cómo lo compras?            │
-│ [ 225 ] [ g ▾ ]              │
-│ ¿Cuánto pagaste?             │
-│ [ $ 55.00 ]                  │
-│ ▸ Más opciones (merma, cat.) │  ← colapsado
-│ [Guardar y usar] [Ahora no]  │
-└──────────────────────────────┘
-
-Pregunta extra (solo si hace falta, una vez)
-┌──────────────────────────────┐
-│ Huevo se compra por kilo y   │
-│ lo usas por pieza.           │
-│ ¿Cuántas piezas trae aprox.  │
-│ un kilo?   [ 16 ]            │  ← propuesto por la semilla
-│ [Usar estimación]            │
-└──────────────────────────────┘
+"Agregar ingrediente"                "Crear ingrediente" → Nuevo ingrediente
+┌──────────────────────────────┐    ┌──────────────────────────────────┐
+│ Agregar ingrediente          │    │ Nuevo ingrediente                │
+│ [🔍 Buscar ingrediente     ] │    │ Sugeridos                        │
+│ Harina de trigo   $0.022/g   │    │ (Limón)(Avena)(Canela)…  → desliza│
+│ 1 kg                         │    │ Nombre                           │
+│ Huevo             $3.00/pza  │    │ [ lim                          ] │
+│ Azúcar          ⚠ sin precio │    │ Autocompletar: (Limón)           │
+│ ...                          │    │ Contenido del paquete            │
+│ Cancelar                     │    │ [ 1 ] (g)(kg)(ml)(L)(pza)        │
+└──────────────────────────────┘    │ ≈12 piezas por kilo (estimado)   │
+                                    │ Precio del paquete [ $ 30.00 ]   │
+                                    │ [ Guardar y usar ]               │
+                                    │ Cancelar                         │
+                                    └──────────────────────────────────┘
 ```
-- Solo se piden **nombre, presentación y precio** (D22, §5.1). Todo lo demás se infiere o va en "Más opciones".
-- **"Guardar y usar"** y **"Ahora no"** guardan el ingrediente en la BD en ese momento; "Ahora no" lo deja **sin precio** (⚠ "falta precio").
-- Si es un **sugerido de la semilla con piezas por kilo** (ej. huevo), la pregunta extra **no aparece**: se usa la estimación directamente y se puede ajustar después en el detalle (V7).
-- La densidad se pregunta igual, solo si la receta usa tazas/cucharadas y no hay dato.
+- Solo se piden **nombre, presentación y precio** (D22, §5.1). No hay merma (D30) ni densidad (D28).
+- **Sugeridos** (semilla, sin precio): fila horizontal arriba del formulario; solo los que aún no están en "Mis ingredientes". Tocar uno llena nombre, unidad de compra y piezas por kilo.
+- **Autocompletar:** al escribir parte del nombre aparecen chips con los sugeridos que coinciden; si se escribe el **nombre completo** de un sugerido ("limon", "HUEVO"), sus datos se aplican solos.
+- **No se puede crear un ingrediente que ya existe** (nombre igual al normalizar: sin acentos ni mayúsculas, conservando la ñ): aparece "Ya tienes «Huevo» en tus ingredientes [Usar ese]". Con un nombre **parecido** (similitud ≥ 80%, ej. "Harina de trgo") se pregunta "¿Es el mismo ingrediente? [Sí, usar ese] [No, es otro]". BACK rechaza el duplicado aunque la UI no avise (regla en `src/core/nombres.ts`).
+- Las piezas por kilo de un sugerido solo se usan si se compra por peso; comprado por pieza, el costo por pieza es exacto.
+- *"Ahora no" (crear sin precio, D22) se retiró de la pantalla; pendiente confirmar si el precio pasa a ser obligatorio.*
 Datos: `api.listIngredients` · `api.listSuggestedIngredients` · `api.saveIngredient`.
 
 #### V5. Resultado (la pantalla "estrella")
+> **Implementado distinto al boceto:** sin selector "Vender: Entero | Piezas" (se eligió en el Paso 1, D38); empaque en el desglose como "Empaque (12 × $3.00)"; línea "Compra inicial" bajo el desglose (D41); "Guardar cambios" regresa a Home con toast; "Editar receta" abre V3 en modo edición.
 Modo **Entero**:
 ```
 ┌──────────────────────────────┐
@@ -974,9 +994,8 @@ Modo **Entero**:
 │   Redondeado hacia arriba    │
 │                              │
 │ Ganancia sobre tu costo      │
-│ [50] [100] [150✓] [200] [✎]  │
-│ ━━━━━━━●━━━━━━━━  (slider)   │
-│ Redondeo: Automático ▾       │
+│ [50] [100] [150✓] [200][Otro]│  ← "Otro" abre un campo (ej. 120%)
+│ Redondear precio     [ ──◯ ] │
 │                              │
 │ ┌ Desglose ────────────────┐ │
 │ │ Ingredientes      $180   │ │
@@ -1006,8 +1025,9 @@ Modo **Por piezas**:
 │   (152.9% sobre tu costo)    │
 ```
 - El número de piezas es el mismo dato de la receta (D25); si se cambia aquí y se guarda, se actualiza la receta.
-- Cambiar **Entero/Piezas, número de piezas, chips, slider o redondeo** llama a `api.previewPricing`; la pantalla solo repinta.
-- **Redondeo** (selector): *Automático (por tramos)* · *Al peso* · *A $5* · *A $10* · *A $0.50* · *Sin redondeo*.
+- La ganancia es **la misma en ambos modos** (D35): cambiar de Entero a Piezas no la mueve. Se elige con chips + "Otro", sin slider (D36).
+- Cambiar **Entero/Piezas, número de piezas, chips de ganancia o el switch de redondeo** llama a `api.previewPricing`; la pantalla solo repinta.
+- **Redondear precio** (switch, D32): activado sube el precio por tramos ($1 / $5 / $10); desactivado muestra el precio exacto. Sin otros modos.
 - Botón **"Guardar esta configuración"** (aparece si hubo cambios) → `api.saveSaleOptions`. Texto de ayuda en "Redondeado hacia arriba": "El precio se sube al siguiente múltiplo para no perder ganancia".
 - Donut o barra apilada opcional "en qué se va el costo".
 - **Compartir** *(v1.x)* → V11. **Plan de producción** *(v1.x)* → V12.
@@ -1029,7 +1049,7 @@ Modo **Por piezas**:
 │                        [＋]  │
 └──────────────────────────────┘
 ```
-Lista con buscador y filtros por categoría. FAB "＋ Nuevo ingrediente". **Estado vacío:** "Aún no tienes ingredientes. Agrégalos al crear una receta o pulsa ＋".
+Lista con buscador y filtro "Sin precio" (sin categorías en v1, D37). FAB "＋ Nuevo ingrediente". **Estado vacío:** "Aún no tienes ingredientes. Agrégalos al crear una receta o pulsa ＋".
 
 #### V7. Detalle de ingrediente
 ```
@@ -1037,7 +1057,6 @@ Lista con buscador y filtros por categoría. FAB "＋ Nuevo ingrediente". **Esta
 │ ← Harina de trigo   [Editar] │
 │ Presentación: 1 kg   $22.00  │
 │ Costo por gramo: $0.022      │
-│ Merma: 0%                    │
 │ (huevo: "≈16 piezas por kilo │
 │  · $3.00 por pieza (estim.)" │
 │  [Ajustar])                  │
@@ -1053,7 +1072,7 @@ Lista con buscador y filtros por categoría. FAB "＋ Nuevo ingrediente". **Esta
 - **Actualizar precio** abre un formulario (nuevo precio, presentación) y, al guardar, el BACK devuelve el impacto: "Esto cambiará el costo de 7 recetas (+$3.20 en promedio). [Cancelar] [Guardar]".
 - **Eliminar:** si está en uso, "Este ingrediente se usa en 5 recetas. No se puede eliminar hasta quitarlo de ellas".
 
-#### V8. Gastos fijos (pantalla dentro de Ajustes, D23)
+#### V8. Gastos fijos — *reemplazada: ahora es un campo $ dentro de Ajustes (D23)*
 ```
 ┌──────────────────────────────┐
 │ ← Gastos fijos               │
@@ -1087,13 +1106,7 @@ Ya no hay lista de gastos mensuales, horas productivas ni tarifa por hora.
 │ CÁLCULO                      │
 │  Ganancia por defecto 100% › │
 │  Gastos fijos      10%   ›   │  ← abre V8
-│  Redondeo  Automático  ›     │
-│  Piezas por defecto    12 ›  │
-│  IVA / comisión (opc.)   ›   │
-│  Moneda               MXN    │
-│ APARIENCIA                   │
-│  Tema   Claro/Oscuro/Sistema │
-│  Idioma  Español (México)    │
+│  Redondear precio   [ ──◯ ]  │  ← switch (D32)
 │ MIS DATOS                    │
 │  Exportar respaldo       ›   │
 │  Importar respaldo       ›   │
@@ -1101,6 +1114,7 @@ Ya no hay lista de gastos mensuales, horas productivas ni tarifa por hora.
 │  Versión · Aviso de privacidad│
 └──────────────────────────────┘
 ```
+- Sin IVA/comisión (D31), moneda e idioma (siempre MXN y español), piezas por defecto (D33) ni selector de tema (D34).
 - **Exportar respaldo:** texto "Se guardará una copia de todos tus datos en un archivo. Guárdalo en un lugar seguro (por ejemplo, tu Drive o WhatsApp)." → botón "Exportar" → selector de compartir del sistema. Confirmación: "Respaldo listo".
 - **Importar respaldo:** "Elige un archivo de respaldo. **Esto reemplazará todos tus datos actuales.** Antes de continuar se guardará una copia de lo que tienes ahora. [Cancelar] [Elegir archivo]". Mensajes de error: "Este archivo no es un respaldo válido." · "Este respaldo es de una versión más nueva de la app. Actualiza la app para importarlo." · éxito: "Datos importados correctamente".
 - En v2: cuenta, plan, cerrar sesión, eliminar cuenta y datos.
@@ -1186,7 +1200,7 @@ Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), co
 | **F0 — Decisiones y diseño** | Cerrar preguntas abiertas, golden cases de cálculo, wireframes de V2–V5 | 6–10 |
 | **F1 — Base técnica + `core`** | Fijar SDK (§9.1), entorno de dev build en Windows (Android Studio + JDK 17, `npx expo run:android`), proyecto Expo, TypeScript, lint/CI (`expo-doctor`, `expo install --check`), `contract`, motor de cálculo (markup, gastos fijos % / monto, redondeo por tramos, unidad de venta, validaciones), conversión de unidades (incluido kg↔pieza), **tests golden** | 18–24 |
 | **F2 — Persistencia + adaptador Local** | Esquema Drizzle, migraciones, repositorios SQLite (expo-sqlite), `LocalApiAdapter` que cumple el contrato | 14–18 |
-| **F3 — Design system + navegación** | Tokens, componentes base, tabs, estados vacío/carga/error, tema oscuro | 10–14 |
+| **F3 — Design system + navegación** | Tokens, componentes base, tabs, estados vacío/carga/error (solo tema claro, D34) | 10–14 |
 | **F4 — Recetas y Resultado** | V2, V3, V4, V5 con preview en vivo, creación de ingredientes desde la receta, entero/piezas, simulador de ganancia, "falta precio" | 26–32 |
 | **F5 — Ingredientes, ajustes, respaldo** | V6, V7, V8 (gastos fijos simples), V9 + recálculo e impacto de precios + ingredientes sugeridos + exportar/importar `.db` | 14–19 |
 | **F6 — Pulido y build** | QA propio, rendimiento, accesibilidad, pruebas de migración, build de producción (**release** con R8, `targetSdkVersion` ≥ 36) | 8–12 |
@@ -1218,11 +1232,10 @@ Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), co
 
 **Para la v1**
 - [ ] Probar apps competidoras (**wokito**, **BakeData**, Recetas&Costos): flujos, qué les falta, reseñas negativas.
-- [ ] **Qué ingredientes incluir como sugeridos** (semilla, sin precios): categorías, unidades habituales y densidades; fuente confiable de equivalencias (taza→gramos): tablas USDA FoodData Central u otras; licencia de uso. Qué unidades y presentaciones se usan en México (kilo, litro, bulto, "taza", "cucharada", caja de huevo…).
-- [ ] Mejores prácticas de costeo en gastronomía: merma, rendimiento, **% típico de gastos fijos** sobre ingredientes (validar el 10% por defecto) y **ganancia típica** sin mano de obra (validar 100% por defecto y los chips 50/100/150/200).
+- [ ] **Qué ingredientes incluir como sugeridos** (semilla, sin precios): unidad de compra y de uso habituales, y piezas por kilo de lo que se usa por pieza (huevo, limón, plátano…); fuente confiable de esos datos. Qué unidades y presentaciones se usan en México (kilo, litro, bulto, "taza", "cucharada", caja de huevo…).
+- [ ] Mejores prácticas de costeo en gastronomía: rendimiento, **% típico de gastos fijos** sobre ingredientes (validar el 10% por defecto) y **ganancia típica** sin mano de obra (validar 100% por defecto y los chips 50/100/150/200).
 - [ ] **Piezas por kilo aproximadas** para la semilla (huevo ≈ 16 según tamaño; limón, plátano, jitomate, etc.) y fuente de esos datos.
-- [ ] Hábitos de precio: redondeo, cobro por pieza o por pedido, comisiones de apps de entrega.
-- [ ] Tratamiento de **IVA** para la opción de IVA (consultar a un contador; no asumir).
+- [ ] Hábitos de precio: redondeo, cobro por pieza o por pedido.
 - [ ] Prueba de concepto de **expo-sqlite + Drizzle** en un dev build con el **SDK fijado en §9.1** (57, o 58 si ya es estable): migraciones empaquetadas (Metro/Babel), rendimiento, build **release** (R8), **soporte de BLOB** para las fotos (N2), API de respaldo/serialización de `expo-sqlite` (§12.2) y migraciones probadas en Vitest con `better-sqlite3` (§6.5).
 - [ ] Verificar compatibilidad con New Architecture de cada librería nativa (FlashList v2, MMKV, `react-native-view-shot`) en el SDK elegido.
 - [ ] ¿Reutilizar la capa de datos de Tienda (`persistir`, `cambios.js`, `ids.js`, migraciones, respaldo `.db`) o empezar de cero? (P16)
@@ -1259,7 +1272,7 @@ Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), co
 | — | Pruebas y analítica | Pruebas propias, sin analítica (D16) |
 | — | Dinero en BD | Entero en centavos (D20) |
 | — | Versión de Expo / Expo Go | SDK fijado + dev build; política en §9.1 (D21) |
-| — | Orden de operaciones del precio | Costo → markup → comisión → IVA → redondeo (§6.1; IVA a validar con contador) |
+| — | Orden de operaciones del precio | Costo → markup → redondeo (§6.1; sin IVA ni comisión, D31) |
 | — | Versión del esquema | `PRAGMA user_version` (§12.1) |
 | P4 | Mano de obra y gastos fijos en el MVP | **Sin mano de obra** (D24); gastos fijos simples: % del costo o monto fijo (D23) |
 | — | Creación de ingredientes | Desde la receta, guardados al momento, solo nombre + presentación + precio (D22) |
@@ -1281,6 +1294,7 @@ Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), co
 - **P14 — Suscripción vencida (v2):** ¿la nube queda en solo lectura, con periodo de gracia (¿30 días?) o se borra? *(Recomendación: solo lectura + exportar, nunca borrar de golpe.)*
 - **P16 — ¿Reutilizar la capa de datos de Tienda** o empezar de cero con expo-sqlite + Drizzle?
 - **P18 — Imagen del producto:** confirmar guardado en SQLite (BLOB) frente a archivos sueltos (ver N2).
+- **P19 — ¿Precio obligatorio al crear un ingrediente?** El botón "Ahora no" (D22) se quitó de la pantalla; hoy el precio es obligatorio al crear, aunque el modelo sigue admitiendo ingredientes sin precio (los de ejemplo, o al editar). Decidir y ajustar D22.
 
 **Negocio**
 - **P11 — Integración con el catálogo (idea 02) y Tienda:** ¿se comparte cuenta/backend desde ahora?
@@ -1357,5 +1371,9 @@ Ideas sin decidir (no están en el alcance):
 - **Costo de gas/energía por horneado**.
 - Exportar la ficha también como **PDF**.
 - **Variantes de receta** (ver nota N1).
+- **IVA y comisión de plataformas** (apps de entrega): `P = COSTO × (1 + ganancia%) / (1 − comisión)` y `P_final = P × (1 + IVA)`; orden costo → markup → comisión → IVA → redondeo. Validar el IVA con un contador. Descartado en v1 por D31.
+- **Modo oscuro** (tokens con variantes oscuras; antes: fondo `#1E1A17`, tarjetas `#2A2521`). Descartado en v1 por D34.
+- **Merma** (lo que se paga y no llega al producto: cáscaras, huesos). `costo_linea = cantidad / (1 − merma%)`; solo con peso/volumen, nunca con piezas (con "2 plátanos" la cáscara ya está en el precio por pieza). Posible modo "avanzado" o merma típica en los sugeridos (plátano ≈30%). Descartado en v1 por D30.
+- **Tazas para ingredientes comprados por peso** (harina, azúcar): peso por taza por ingrediente desde la semilla (harina ≈120 g, azúcar ≈200 g, mantequilla ≈227 g; fuente: tabla de King Arthur Baking), 120 g por defecto y aviso "1 taza ≈ X g (estimado)". Descartado en v1 por D28.
 
 ---

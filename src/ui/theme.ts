@@ -14,6 +14,7 @@ export const colors = {
   success: '#2E9E5B',
   danger: '#D9534F',
   warning: '#FC9E3A',
+  warningBackground: '#FFF8ED', // fondo de tarjetas de aviso
   background: '#F5F5F5',
   card: '#FFFFFF',
   border: '#EEEEEE',

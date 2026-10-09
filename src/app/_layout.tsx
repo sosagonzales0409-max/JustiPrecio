@@ -1,9 +1,14 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fontSize } from '@/ui/theme';
+import { ToastHost } from '@/ui/toast';
+
+// Caché de datos por pantalla (TanStack Query). Una sola para toda la app.
+const queryClient = new QueryClient();
 
 export default function RootLayout() {
   // La app se dibuja detrás de la barra de estado; este bloque pinta esa zona
@@ -11,7 +16,7 @@ export default function RootLayout() {
   const insets = useSafeAreaInsets();
 
   return (
-    <>
+    <QueryClientProvider client={queryClient}>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.card },
@@ -33,7 +38,8 @@ export default function RootLayout() {
           backgroundColor: colors.statusBar,
         }}
       />
+      <ToastHost />
       <StatusBar style="light" />
-    </>
+    </QueryClientProvider>
   );
 }

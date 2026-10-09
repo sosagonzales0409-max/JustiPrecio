@@ -1,0 +1,92 @@
+// Forma de los datos de ingredientes que reciben y mandan las pantallas.
+import { z } from "zod";
+
+import { optionalMoney, positiveDecimal, requiredMoney } from "./common";
+import type { Money } from "./recipes";
+
+// Unidades que se pueden usar en una línea de receta.
+export const UNIDADES = ["g", "kg", "ml", "l", "taza", "cda", "cdita", "pza"] as const;
+export type Unidad = (typeof UNIDADES)[number];
+
+// Cómo se muestra cada unidad. El código ("l") es lo que se guarda; la etiqueta
+// ("L") es solo para pantalla, así se puede cambiar sin tocar los datos.
+export const UNIDAD_LABEL: Record<Unidad, string> = {
+  g: "g",
+  kg: "kg",
+  ml: "ml",
+  l: "L",
+  taza: "taza",
+  cda: "cda",
+  cdita: "cdita",
+  pza: "pza",
+};
+
+// Equivalencia que se muestra al usar una medida de cocina (D28).
+export const EQUIVALENCIA_MEDIDA: Partial<Record<Unidad, string>> = {
+  taza: "1 taza = 240 ml",
+  cda: "1 cda = 15 ml",
+  cdita: "1 cdita = 5 ml",
+};
+
+// Unidades en las que se compra un ingrediente (nadie compra "1 taza").
+export const UNIDADES_COMPRA = ["g", "kg", "ml", "l", "pza"] as const;
+export type UnidadCompra = (typeof UNIDADES_COMPRA)[number];
+
+// Un ingrediente del catálogo del usuario — respuesta de api.listIngredients().
+export interface IngredientListItem {
+  id: string;
+  nombre: string;
+  unidadHabitual: Unidad; // unidad propuesta al agregarlo a una receta
+  unidadesPermitidas: Unidad[]; // en qué unidades se puede usar en una receta (D28)
+  piezasPorKg: number | null; // estimación para usar por pieza lo comprado por peso (D26)
+  presentacion: string; // ya formateada, ej. "1 kg"
+  precioPaquete: Money | null; // null = falta precio
+  costoUnitario: string | null; // ya formateado, ej. "$0.022/g"; null = falta precio
+  recetas: number; // en cuántas recetas se usa
+}
+
+// Detalle de un ingrediente (V7) — respuesta de api.getIngredient(id).
+export interface IngredientDetail extends IngredientListItem {
+  presentacionCantidad: string; // para precargar "Actualizar precio"
+  unidadCompra: UnidadCompra;
+  unidadesCompraPermitidas: UnidadCompra[]; // al actualizar, solo del mismo tipo (no romper recetas)
+  precio: string | null; // pesos, para precargar el formulario
+  notaPieza: string | null; // ej. "≈16 piezas por kilo · $3.00 por pieza (estimado)"
+  usadoEn: { id: string; nombre: string }[];
+}
+
+// Actualizar precio (V7) — entrada de api.updateIngredientPrice(id, datos).
+export const updatePriceSchema = z.object({
+  presentacionCantidad: positiveDecimal("Escribe cuánto trae"),
+  presentacionUnidad: z.enum(UNIDADES_COMPRA),
+  precio: requiredMoney("Escribe el precio del paquete"),
+});
+
+export type UpdatePrice = z.infer<typeof updatePriceSchema>;
+
+// Un ingrediente sugerido (semilla, sin precio) — api.listSuggestedIngredients().
+export interface SuggestedIngredient {
+  nombre: string;
+  unidadCompra: UnidadCompra; // cómo se suele comprar
+  unidadHabitual: Unidad; // cómo se suele usar en una receta
+  piezasPorKg: number | null; // ej. huevo ≈ 16 (D26)
+}
+
+// Respuesta de api.findIngredientMatch(nombre).
+export interface IngredientMatch {
+  exacto: IngredientListItem | null; // ya existe con ese nombre: no se puede crear
+  parecido: IngredientListItem | null; // nombre parecido: se avisa, sí se puede crear
+}
+
+// Ingrediente nuevo creado desde la receta (D22) — entrada de api.saveIngredient().
+// Solo lo indispensable: nombre, presentación y precio (que puede quedar pendiente).
+export const newIngredientSchema = z.object({
+  nombre: z.string().trim().min(1, "Escribe el nombre del ingrediente"),
+  presentacionCantidad: positiveDecimal("Escribe cuánto trae"),
+  presentacionUnidad: z.enum(UNIDADES_COMPRA),
+  precio: optionalMoney, // pesos; "" = falta precio
+  // Solo llega si se tomó de un sugerido (ej. huevo ≈ 16); no se captura a mano.
+  piezasPorKg: z.number().positive().nullable(),
+});
+
+export type NewIngredient = z.infer<typeof newIngredientSchema>;
