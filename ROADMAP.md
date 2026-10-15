@@ -36,23 +36,26 @@
 
 ---
 
-## 0. Estado actual (2026-10-09)
+## 0. Estado actual (2026-10-15)
 
-> Donde un boceto de §14 no coincida con la app, **manda la app** (y las decisiones D27–D42).
+> Donde un boceto de §14 no coincida con la app, **manda la app** (y las decisiones D27–D50).
 
 **Hecho**
 - **Base:** Expo SDK 57 + Expo Router, TypeScript, estética de Tienda (`src/ui/theme.ts`, íconos lucide, D27), pestañas sin ripple, barra de estado verde, solo tema claro (D34), Toast.
-- **`core` (con pruebas Vitest, 49):** redondeo por tramos, precio de venta (markup + redondeo, entero/piezas), costeo de líneas y receta (conversiones, piezas por kilo, paquete completo, compra inicial), unidades permitidas (D28), comparación de nombres/duplicados.
-- **Ventanilla `ApiClient`** (`src/api/client.ts`) + **adaptador en memoria** (`src/api/memory/`) que calcula todo con `core`; **TanStack Query** en las pantallas. `DATOS_DE_EJEMPLO` en `src/api/index.ts` arranca con o sin datos de ejemplo.
-- **Pantallas:** Recetas (V2), Nueva/Editar receta en 3 pasos con costo en vivo (V3), selector y alta de ingredientes con sugeridos, autocompletar y anti-duplicados (V4), Resultado con ganancia, redondeo, desglose y compra inicial (V5), Ingredientes (V6), Detalle de ingrediente con actualizar precio y eliminar (V7), Ajustes (V9).
+- **`core`:** redondeo por tramos, precio de venta (markup + redondeo, entero/piezas), costeo de líneas y receta (conversiones, piezas por kilo, paquete completo, compra inicial), unidades permitidas (D28), comparación de nombres/duplicados. `ENGINE_VERSION` en `core/precio.ts`.
+- **Persistencia SQLite (F2, 2026-10-15):** Drizzle + expo-sqlite; esquema en `src/db/schema.ts`, migraciones generadas en `drizzle/` y aplicadas al abrir (`useMigrations` en `src/app/_layout.tsx`, que no dibuja pantallas hasta terminar). Repositorios en `src/db/repos/` (reciben la conexión `db`, D44); reglas en `src/api/local/servicios.ts` (`createLocalApi`), que cumple `ApiClient`. El adaptador en memoria se eliminó.
+- **Pruebas Vitest (73):** `core`, repositorios y servicios; los dos últimos sobre SQLite real en memoria (`better-sqlite3`) con las mismas migraciones de la app.
+- **Datos de ejemplo:** sección "Desarrollo" en Ajustes (solo `__DEV__`) con "Cargar ejemplos" y "Borrar todo" (D48); datos en `src/seed/ejemplos.ts`. Sugeridos en `src/seed/sugeridos.ts`.
+- **Pantallas:** Recetas (V2), Nueva/Editar receta en 3 pasos con costo en vivo (V3), selector y alta de ingredientes con sugeridos, autocompletar y anti-duplicados (V4), Resultado con ganancia, redondeo, desglose y compra inicial (V5), Ingredientes (V6), Detalle de ingrediente con actualizar precio y eliminar (V7), Ajustes (V9). Formularios con `KeyboardAwareScrollView` (D49).
+- **Dev build** (`npx expo run:android`) y APK de release probados en teléfono.
 
 **Falta para v1**
-1. **SQLite + `LocalApiAdapter`** (expo-sqlite + Drizzle, migraciones, repositorios): hoy los datos se pierden al recargar. Sustituye a `createMemoryApi` en `src/api/index.ts`; las pantallas no cambian.
-2. **Respaldo `.db`** exportar/importar (§12.2): depende de 1.
-3. **Onboarding** (V1).
-4. **Regla ESLint** `no-restricted-imports` para que la UI no importe `core` (R3).
-5. **Pruebas de migración** con `better-sqlite3` (§6.5) y **dev build / build release** (§9.1, F6).
-6. Pendientes chicos: decidir si el precio es obligatorio al crear un ingrediente (P19), formatear con Prettier (comillas dobles), historial de precios con gráfica (V7, pospuesto), eliminar receta desde Resultado.
+1. **Respaldo `.db`** exportar/importar (§12.2). Al hacerlo, escribir `PRAGMA user_version` tras las migraciones (§12.1); hoy no se escribe.
+2. **Onboarding** (V1).
+3. **Regla ESLint** `no-restricted-imports` para que la UI no importe `core` (R3).
+4. **Pruebas de migración** de una versión vieja del esquema a la nueva (§6.5); hoy solo se prueba el esquema actual.
+5. **Quitar el parche de `react-native-screens`** (`patches/`, D50) cuando Expo suba a 4.29 o más.
+6. Pendientes chicos: decidir si el precio es obligatorio al crear un ingrediente (P19), formatear con Prettier (comillas dobles), historial de precios con gráfica (V7, pospuesto; los datos ya se guardan en `ingredient_price_history`), eliminar receta desde Resultado, `ErrorBoundary` en el layout raíz (pospuesto).
 
 ---
 
@@ -71,8 +74,8 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + empa
 | D1 | **Solo markup** en v1 | "Ganancia sobre el costo": costo $100 y ganancia 20% → precio **$120**. Sin interruptor de "margen sobre precio" |
 | D2 | **Cálculos de dinero siempre en BACK** | La UI solo hace cálculos de *presentación* (ver §3) |
 | D3 | **Expo + expo-sqlite + Drizzle ORM** | La librería más usada y oficial en Expo para datos locales (ver §9) |
-| D4 | **Arquitectura hexagonal ligera** | `ApiClient` (puerto) + adaptadores `Local` (v1) / `Http` (v2) + carpeta `core` + repositorios (ver §7) |
-| D5 | **Los datos se piden por vista** | Contrato por pantalla, paginación por cursor, sin cargar todo al iniciar (ver §11) |
+| D4 | **Arquitectura hexagonal ligera** | `ApiClient` (puerto) + adaptadores `Local` (v1) / `Http` (v2) + carpeta `core` + repositorios (ver §7). Los repositorios no tienen interfaz propia (D44) |
+| D5 | **Los datos se piden por vista** | Contrato por pantalla, sin cargar todo al iniciar (ver §11). Sin paginación en v1 (D43) |
 | D6 | **v1 100% local, sin login** | SQLite, funciona offline, sin cuenta |
 | D7 | **La nube (v2) es solo para suscriptores (VIP)** | Cobro con **Google Play**; cuenta de usuario solo al activar la nube (ver §13) |
 | D8 | **Offline-first también en v2** | El SQLite local nunca desaparece; la nube se suma encima como respaldo/sync |
@@ -110,6 +113,14 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + empa
 | D36 | **Ganancia con chips + "Otro", sin slider** | 50 / 100 / 150 / 200 % y "Otro" para escribir; el slider era un tercer control para el mismo dato y difícil de atinar con el dedo (2026-10-09) |
 | D37 | **Sin categorías en v1** | En v1 se capturaban sin usarse (Home no filtra por categoría) y no había dónde crearlas o editarlas. Con pocas recetas, el buscador basta. Llegan completas en v1.x (crear/editar + filtros), junto con duplicar y favoritos (2026-10-09) |
 | D34 | **Solo tema claro en v1** | La estética (D27) no tiene modo oscuro y diseñarlo es trabajo doble; `app.json` fija `userInterfaceStyle: "light"`. Modo oscuro pasa a §20 (2026-10-09) |
+| D43 | **Sin paginación ni búsqueda en BACK en v1** | Lo normal son 5–10 recetas y como máximo ~50. Cada vista carga su lista completa y el buscador filtra en el teléfono (`filterBySearch`). R2 se sigue cumpliendo: nada se carga al iniciar. Cada consulta pide solo lo que usa (`WHERE`, `COUNT … GROUP BY`) (2026-10-14) |
+| D44 | **Repositorios sin interfaces (sin "puertos" de repositorio)** | Los repos (`src/db/repos/`) son funciones que reciben la conexión: `createRepos(db)`. En la app, expo-sqlite; en las pruebas, `better-sqlite3` en memoria con las mismas migraciones. No hay repos falsos: las pruebas cubren reglas y SQL juntos. Si en v2 hace falta Postgres, se agrega lo necesario entonces (2026-10-11) |
+| D45 | **Sin columnas de sync en v1** (`version`, `deleted_at`) | Borrado real con `ON DELETE CASCADE` (historial, líneas y fotos se van con su dueño); las líneas de una receta se reemplazan completas al editar. Se agregan con una migración cuando llegue la nube; los datos previos se suben completos. Se conservan `created_at` y `updated_at` (2026-10-11) |
+| D46 | **Aviso "precio cambió" = columna `recipes.precio_cambio`** | Al actualizar el precio de un ingrediente, las recetas que lo usan quedan en `true` (misma transacción); abrir el Resultado lo regresa a `false`. Sustituye a `precio_revisado_en` + comparar fechas con el historial (2026-10-11) |
+| D47 | **IDs: UUID v4 con `randomUUID()` de `expo-crypto`** | Sin paquete `uuid` ni polyfill. El orden por fecha lo da `created_at`; la ventaja de v7 no se nota con ~50 recetas (2026-10-11) |
+| D48 | **Datos de ejemplo solo con dos botones** | Sección "Desarrollo" en Ajustes, visible solo con `__DEV__`: "Cargar ejemplos" (reemplaza recetas e ingredientes; `RECETAS_DE_EJEMPLO = 50`) y "Borrar todo". Sin carga automática ni tabla `meta` (2026-10-14) |
+| D49 | **Teclado: `react-native-keyboard-controller`** | Con edge-to-edge, Android ya no encoge la pantalla al abrir el teclado. `KeyboardProvider` en el layout raíz y `KeyboardAwareScrollView` en los formularios (wizard, modal de ingrediente, actualizar precio, Ajustes) (2026-10-14) |
+| D50 | **Parche temporal de `react-native-screens` con `patch-package`** | Corrige un cierre de la app al guardar una receta (bug #4429: actualizar el encabezado de una pantalla que ya salió de la pila). El arreglo oficial está en 4.29.0; SDK 57 fija 4.26. Se aplica solo en `postinstall`; se borra al subir de versión (2026-10-14) |
 
 ---
 
@@ -118,9 +129,9 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + empa
 | # | Regla | Implicación práctica |
 |---|---|---|
 | R1 | **v1 persiste en SQLite**; **v2 persiste en la nube** (backend propio, solo suscriptores) | El diseño de datos y el contrato son idénticos en ambas versiones. Migrar a nube = cambiar/añadir un adaptador, no reescribir pantallas |
-| R2 | **Los datos se piden por vista**, nunca todo al iniciar | Cada pantalla tiene su función/endpoint; listas paginadas por cursor; sin "store global" con toda la base |
+| R2 | **Los datos se piden por vista**, nunca todo al iniciar | Cada pantalla tiene su función/endpoint; sin "store global" con toda la base. Sin paginación en v1 (D43) |
 | R3 | **El dinero se calcula siempre en BACK**; la UI solo recibe datos y pinta | Ver tabla de abajo |
-| R4 | **Escalabilidad desde el día 1** | IDs generados en cliente (UUIDv7), columnas de sync, migraciones versionadas, contrato validado con esquemas |
+| R4 | **Escalabilidad desde el día 1** | IDs generados en cliente (UUID, D47), migraciones versionadas, contrato validado con esquemas. Las columnas de sync se agregan con la nube (D45) |
 
 ### R3 en detalle: qué puede y qué no puede hacer la UI
 
@@ -364,8 +375,8 @@ Como las pruebas las hace el propio desarrollador (D16), los tests automáticos 
 Es una arquitectura con nombre y autor: la propuso **Alistair Cockburn en 2005** y también se llama **Ports & Adapters** (puertos y adaptadores). Pertenece a la misma familia que **Clean Architecture** (Robert C. Martin) y **Onion Architecture** (Jeffrey Palermo): un núcleo con la lógica de negocio en el centro, y todo lo demás (UI, base de datos, servidor) conectado por los bordes.
 
 - **"Hexagonal"** es solo un dibujo: un núcleo con varios lados por donde entran y salen cosas. No significa que tenga seis partes.
-- **Puerto:** una interfaz que define qué se puede pedir. En este proyecto: `ApiClient` (y las interfaces de repositorio).
-- **Adaptador:** la implementación concreta de un puerto. En este proyecto: `LocalApiAdapter`, `HttpApiAdapter`, repositorios SQLite/Postgres.
+- **Puerto:** una interfaz que define qué se puede pedir. En este proyecto: `ApiClient`. Los repositorios no tienen interfaz propia (D44).
+- **Adaptador:** la implementación concreta de un puerto. En este proyecto: `LocalApiAdapter` (en código, `createLocalApi` en `src/api/local/servicios.ts`) y, en v2, `HttpApiAdapter`.
 - **Regla de oro:** las dependencias apuntan hacia el centro. `core` no sabe nada de React ni de SQLite; son ellos los que lo conocen a él.
 
 **¿Popular o profesional?** Es profesional y estándar en backends empresariales; en el ecosistema React Native no es lo más común (lo habitual son carpetas por feature + hooks + React Query). Aquí se justifica por R1 y R3. Se usa una **versión ligera**: solo la ventanilla (`ApiClient`), la carpeta `core` y los repositorios; sin una clase o carpeta extra por cada caso de uso.
@@ -411,6 +422,24 @@ const resultado = await api.previewRecipe(draft);
 
 Las pantallas **no cambian cuando llega la nube**; solo cambia qué adaptador se conecta. `calcularPrecio` vive en `core`, que más adelante también corre en el servidor.
 
+**Cómo quedó en v1 (2026-10-15):** el ejemplo de arriba es ilustrativo; en código no hay clases.
+
+```
+Pantalla (src/app/…)        api.saveRecipe(draft)
+   ▼
+ApiClient (src/api/client.ts)          el contrato
+   ▼
+src/api/index.ts                       api = createLocalApi(createRepos(db))
+   ▼
+src/api/local/servicios.ts             valida (zod), aplica reglas, calcula con core   (pesos)
+   ▼
+src/db/repos/*.ts                      SQL con Drizzle, transacciones                  (pesos ↔ centavos)
+   ▼
+src/db/client.ts → calculadora.db
+```
+
+Cada capa solo conoce a la de abajo: las pantallas no saben de SQL, los servicios no saben de centavos y los repos no saben de reglas.
+
 ### Diagrama
 
 ```
@@ -441,13 +470,13 @@ Las pantallas **no cambian cuando llega la nube**; solo cambia qué adaptador se
 
 | Decisión | Razón |
 |---|---|
-| **`core` independiente de UI y de BD** (servicios + cálculo + interfaces de repositorio) | Cumple R3 y permite correr el mismo código en el teléfono (v1) y en el servidor (v2). Una sola fuente de verdad para las fórmulas |
+| **`core` independiente de UI y de BD** (cálculo, unidades, nombres) | Cumple R3 y permite correr el mismo código en el teléfono (v1) y en el servidor (v2). Una sola fuente de verdad para las fórmulas. Las reglas que usan la BD viven en `src/api/local/servicios.ts` |
 | **Adaptadores intercambiables (`Local` / `Http`)** detrás de `ApiClient` | Cumple R1: v1→v2 sin tocar pantallas. También permite mockear la API en pruebas |
 | **Contrato con esquemas zod** (`src/contract`) | Mismos tipos y validación en cliente y servidor; si un campo cambia, el compilador avisa en ambos lados |
-| **Funciones por vista** + **TanStack Query** | Cumple R2: cada pantalla pide lo suyo, con paginación por cursor y caché con invalidación |
+| **Funciones por vista** + **TanStack Query** | Cumple R2: cada pantalla pide lo suyo, con caché e invalidación (sin paginación en v1, D43) |
 | **Función `preview` sin guardar** | Permite costo en vivo mientras se escribe la receta sin duplicar fórmulas en la UI (R3) |
-| **IDs UUIDv7 generados en cliente** | Crear recetas offline sin colisiones; indispensable para sincronizar en v2; ordenables por tiempo |
-| **Columnas de sync desde v1** (`updated_at`, `deleted_at`, `version`) | Evita una migración dolorosa más adelante; el borrado lógico permite sincronizar eliminaciones |
+| **IDs UUID generados en cliente** (v4, D47) | Crear recetas offline sin colisiones; indispensable para sincronizar en v2 |
+| **Columnas de sync al llegar la nube, no en v1** (D45) | En v1 solo complicaban cada consulta; agregarlas después es una migración con valores por defecto |
 | **Servidor propio (Fastify) en vez de BaaS puro** (v2) | Los cálculos deben vivir en BACK (R3). Con un BaaS (Supabase/Firebase) tendrías que meter la lógica en funciones/RPC y quedar atado al proveedor. Con servidor propio reutilizas `core` tal cual |
 | **PostgreSQL** (v2) | Dinero y relaciones encajan en relacional; escala bien y hay hosting barato/gratis para arrancar |
 
@@ -493,11 +522,12 @@ La regla R3 ya se cumple en espíritu: los componentes llaman a `addSale` o `reg
 | Pieza | Elección | Por qué |
 |---|---|---|
 | Framework | **React Native + Expo** (dev build, no Expo Go) + **TypeScript estricto** | Multiplataforma, EAS Build/Update. Dev build también necesario para RevenueCat en v2. Política de versiones en §9.1 |
-| IDs | **`uuid` (v7)** + **`expo-crypto`** (o `react-native-get-random-values`) | `uuid` necesita `crypto.getRandomValues`, que React Native no trae por defecto |
+| IDs | **`expo-crypto`** (`randomUUID()`, UUID v4) | Sin paquete `uuid` ni polyfill (D47) |
+| Teclado | **`react-native-keyboard-controller`** | `KeyboardAwareScrollView` mantiene el campo enfocado arriba del teclado con edge-to-edge (D49) |
 | Navegación | **expo-router** | Rutas por archivo, deep links, tabs + stacks sin boilerplate |
 | Base local | **expo-sqlite** | Librería oficial de Expo y la más usada: ~419 mil descargas semanales frente a ~43 mil de op-sqlite (cifras aproximadas de snapshots de distinta fecha, 2026). Mantenida junto con cada SDK, menos fricción al actualizar |
 | Consultas y migraciones | **Drizzle ORM** (+ `drizzle-kit`) | Esquema tipado en TypeScript, migraciones generadas, escape a SQL crudo para consultas complejas. Soporta expo-sqlite y op-sqlite, y en v2 se usa también con Postgres en el servidor |
-| Datos por vista | **TanStack Query** | Fetch por pantalla, caché, invalidación, paginación infinita; funciona igual con adaptador Local o Http |
+| Datos por vista | **TanStack Query** | Fetch por pantalla, caché e invalidación; funciona igual con adaptador Local o Http |
 | Formularios | **react-hook-form + zod** | Lista dinámica de ingredientes con validación |
 | Listas | **FlashList** | Rendimiento en listas largas |
 | Preferencias de UI | **MMKV** (opcional) | Onboarding visto; los datos de negocio van en SQLite |
@@ -505,7 +535,7 @@ La regla R3 ya se cumple en espíritu: los componentes llaman a `addSale` o `reg
 | Foto y Compartir (v1.x) | `expo-image-picker`, `expo-image-manipulator`, `react-native-view-shot`, `expo-sharing`, `expo-media-library` | Tomar/elegir foto, reducirla, generar la imagen de la ficha, compartirla y guardarla en galería. **Permisos:** usar el *photo picker* del sistema (no pide permiso de galería) y `expo-media-library` solo con permiso de **escritura**; Google Play restringe `READ_MEDIA_IMAGES` a apps cuya función central sea la galería |
 | Estilos / UI | Tokens de diseño propios + componentes propios (alternativa: NativeWind o Tamagui) | Control visual y consistencia |
 | Formato | `Intl.NumberFormat('es-MX')` (+ `expo-localization`) | Español MX desde el inicio. **i18next es opcional**: como la app es solo en español, los textos pueden vivir en un archivo `src/i18n/es-MX.ts` y migrar a i18next si algún día hay otro idioma |
-| Calidad | ESLint, Prettier, **Vitest** (golden tests sobre `core`; migraciones sobre `better-sqlite3`), `expo-doctor` | Ver §6.5 y §9.1 |
+| Calidad | ESLint, Prettier, **Vitest** (golden tests sobre `core`; repositorios y servicios sobre `better-sqlite3` con las migraciones reales), `expo-doctor`, `patch-package` (D50) | Ver §6.5 y §9.1 |
 | Errores | **Sentry** (opcional, solo errores; **no** es analítica) | Decidir al publicar; implica aviso de privacidad |
 | Builds | **EAS Build + GitHub Actions** | CI/CD |
 
@@ -560,20 +590,23 @@ En v1 no hay servidor, así que dividir el código en paquetes separados añadir
 
 ```
 calculadora-precios/
-├─ app/                      # rutas/pantallas (expo-router)
 ├─ src/
-│  ├─ core/                  # dominio: servicios, motor de cálculo, redondeo, plan de producción,
-│  │                         #   conversión de unidades, interfaces de repositorio (SIN React ni Expo)
-│  ├─ contract/              # DTOs + esquemas zod
-│  ├─ api/                   # ApiClient (interfaz) + LocalApiAdapter (v1) [+ HttpApiAdapter en v2]
-│  ├─ db/                    # esquema Drizzle SQLite, migraciones, repositorios SQLite, respaldo .db
-│  ├─ features/              # recipes, ingredients, settings, share (hooks + componentes por vista)
-│  ├─ ui/                    # design system: tokens, Button, Card, MoneyText, BottomSheet...
-│  ├─ seed/                  # ingredientes sugeridos (JSON, sin precios)
-│  └─ i18n/
-├─ docs/                     # decisiones (ADR), diseño, golden cases de cálculo
-└─ tests/                    # golden tests y pruebas de migración (Vitest)
+│  ├─ app/                   # rutas/pantallas (expo-router); _layout.tsx aplica las migraciones
+│  ├─ core/                  # motor de cálculo, redondeo, unidades, nombres (SIN React, Expo ni BD)
+│  ├─ contract/              # DTOs + esquemas zod (los usan pantallas y BACK)
+│  ├─ api/                   # client.ts (ApiClient) · index.ts (arma api = createLocalApi(createRepos(db)))
+│  │  └─ local/servicios.ts  #   reglas de v1: validan, calculan con core y usan los repos [+ HTTP en v2]
+│  ├─ db/                    # schema.ts (Drizzle) · client.ts (conexión) · ids.ts · dinero.ts (pesos ↔ centavos)
+│  │  └─ repos/              #   repositorios SQLite: reciben `db`, solo leen y escriben (D44)
+│  ├─ features/              # componentes por vista (recipes, ingredients, pricing)
+│  ├─ ui/                    # design system: tokens, botones, campos, Toast…
+│  └─ seed/                  # sugeridos.ts (sin precio, D14) · ejemplos.ts (solo desarrollo, D48)
+├─ drizzle/                  # migraciones generadas por drizzle-kit (no se editan a mano)
+├─ patches/                  # parches de patch-package (D50)
+└─ tests/                    # Vitest: core, repos y servicios (better-sqlite3 + migraciones reales)
 ```
+
+Al cambiar `src/db/schema.ts`: `npx drizzle-kit generate --name <nombre>` crea la siguiente migración y la app la aplica sola al abrir.
 
 ### v2: se extraen paquetes y se añade el servidor
 
@@ -598,14 +631,14 @@ Regla de dependencias (v1 y v2): **`core` no depende de nadie**; la UI **no impo
 
 ### Qué es (explicado para v1)
 
-En v1 **no hay internet ni servidor**: un "contrato" es el acuerdo de qué datos manda una pantalla y qué datos recibe. Es una llamada a una función de `LocalApiAdapter`. Los "endpoints" de v2 son solo nombres lógicos para cuando llegue la nube.
+En v1 **no hay internet ni servidor**: un "contrato" es el acuerdo de qué datos manda una pantalla y qué datos recibe. Es una llamada a una función de `api` (adaptador local, `src/api/local/servicios.ts`). Los "endpoints" de v2 son solo nombres lógicos para cuando llegue la nube.
 
 Se escribe una vez como código (tipos y validaciones zod en `src/contract`), lo que da desde v1:
 - Poder diseñar pantallas con datos falsos antes de tener la base de datos.
 - Errores de forma de datos detectados por el compilador.
 - La misma forma de datos viajando por internet en v2.
 
-**Principio R2:** cada pantalla consume **solo** lo suyo (Ajustes no carga recetas; Home no carga todos los ingredientes). Las respuestas ya traen los montos calculados; la UI los pinta. Listas con **paginación por cursor**.
+**Principio R2:** cada pantalla consume **solo** lo suyo (Ajustes no carga recetas). Las respuestas ya traen los montos calculados; la UI los pinta. Las listas llegan completas y se filtran en el teléfono (D43).
 
 ### Ejemplo: pantalla "Nueva receta" (costo en vivo)
 
@@ -647,22 +680,26 @@ api.previewRecipe({
 
 ### Funciones por vista en v1
 
+Como quedaron en `src/api/client.ts` (2026-10-15). El ejemplo de arriba es del diseño original.
+
 | Vista | Función que llama | Qué recibe |
 |---|---|---|
-| Home (lista de recetas) | `api.listRecipes({ q, cursor })` | Recetas de la página actual, con costo y precio ya calculados + `nextCursor` (+ miniatura si hay foto, v1.x) |
-| Nueva/Editar receta — cargar | `api.getRecipe(id)` | Datos **editables** de la receta |
-| Nueva/Editar receta — costo en vivo | `api.previewRecipe(draft)` (con *debounce*) | Desglose calculado, sin guardar, con `completo` y `faltantes` |
-| Nueva/Editar receta — guardar | `api.saveRecipe(draft)` | Receta guardada + totales |
-| Selector de ingrediente | `api.listIngredients({ q, cursor })` · `api.listSuggestedIngredients({ q })` | Ingredientes propios con costo por unidad; sugeridos (semilla, sin precio) |
-| Crear ingrediente desde la receta / precio inicial | `api.saveIngredient({ nombre, presentacion, precio? , esEmpaque? })` | Ingrediente guardado en BD al momento (D22) + sus `unidadesPermitidas` (D28) |
-| Resultado | `api.getPricing(recetaId)` | Desglose completo, modo de venta guardado y precio sugerido |
-| Resultado — simulador | `api.previewPricing(recetaId, { venta: { modo, piezas }, ganancia, redondear })` | El mismo desglose con otros parámetros, sin guardar: precio del lote o precio por pieza y total, ganancia real |
-| Resultado — guardar configuración de venta | `api.saveSaleOptions(recetaId, { venta, ganancia, redondear })` | Confirmación |
-| Ingredientes (catálogo) | `api.listIngredients({ q, cursor, soloSinPrecio })` | Lista con costo por unidad y nº de recetas que lo usan |
-| Detalle de ingrediente | `api.getIngredient(id)` · `api.getPriceHistory(id)` · `api.listRecipesUsing(id)` | Datos, historial de precios, recetas afectadas |
-| Actualizar precio de ingrediente | `api.updateIngredient(id, datos)` | Ingrediente + `impacto: {recetasAfectadas, deltaPromedio}` |
-| Ajustes | `api.getSettings()` / `api.updateSettings()` | Negocio, ganancia por defecto, redondear (sí/no), gastos fijos por defecto (modo + valor) |
-| Unidades | `api.listUnits()` | Catálogo de unidades y conversiones (caché larga) |
+| Home (lista de recetas) | `api.listRecipes()` | Todas las recetas con costo, precio, faltantes y aviso `precioCambio` (D43, D46) |
+| Editar receta — cargar | `api.getRecipe(id)` | Datos **editables** de la receta |
+| Nueva/Editar receta — costo en vivo | `api.previewRecipeCost(items)` (con *debounce*) | Costo por línea, total de ingredientes y faltantes, sin guardar |
+| Nueva / Editar receta — guardar | `api.saveRecipe(draft)` · `api.updateRecipe(id, draft)` | `{ id }` / nada. Guardan una foto del precio si la receta está completa |
+| Selector de ingrediente | `api.listIngredients()` · `api.listSuggestedIngredients()` | Ingredientes propios con costo por unidad; sugeridos que aún no se tienen |
+| Crear ingrediente — anti-duplicados | `api.findIngredientMatch(nombre)` | Ingrediente con el mismo nombre o uno parecido |
+| Crear ingrediente desde la receta | `api.saveIngredient(datos)` | Ingrediente guardado en BD al momento (D22) + sus `unidadesPermitidas` (D28) |
+| Resultado | `api.getPricing(recetaId)` | Desglose completo y precio sugerido; quita el aviso "precio cambió" |
+| Resultado — simulador | `api.previewPricing(recetaId, { gananciaPct, redondear })` | El mismo desglose con otra ganancia o redondeo, sin guardar |
+| Resultado — guardar | `api.saveSaleOptions(recetaId, { gananciaPct, redondear })` | Nada (validado con `pricingOptionsSchema`) |
+| Ingredientes (catálogo) | `api.listIngredients()` | Lista con costo por unidad y nº de recetas que lo usan |
+| Detalle de ingrediente | `api.getIngredient(id)` | Datos, nota de piezas por kilo y recetas que lo usan |
+| Actualizar precio / eliminar | `api.updateIngredientPrice(id, datos)` · `api.deleteIngredient(id)` | `{ recetasAfectadas }` / nada (falla si alguna receta lo usa) |
+| Ajustes | `api.getSettings()` / `api.updateSettings()` | Negocio, ganancia por defecto, redondear (sí/no), gastos fijos por defecto |
+
+Las unidades no tienen función: viven en `core/unidades.ts`. El historial de precios ya se guarda, pero aún no tiene función ni pantalla. La sección "Desarrollo" usa `desarrollo.cargarEjemplos()` / `desarrollo.borrarTodo()` de `@/api`, fuera de `ApiClient` (D48).
 | *(v1.x)* Foto del producto | `api.saveRecipeImage(recetaId, imagen)` · `api.removeRecipeImage(recetaId)` · `api.getRecipeImage(recetaId)` | Guardar (reducida), quitar y leer la imagen |
 | *(v1.x)* Compartir | `api.getShareCard(recetaId, opciones)` | Textos y números ya formateados para pintar la ficha, según lo que el usuario decida incluir |
 | *(v1.x)* Plan de producción | `api.getProductionPlan(recetaId, { cantidad })` | Por ingrediente: necesario, presentación, paquetes a comprar, sobrante, costo de compra; total a gastar |
@@ -681,51 +718,48 @@ En v2 las mismas funciones se traducen a endpoints HTTP (`GET /recipes`, `POST /
 
 ### 12.1 Modelo de datos
 
-Esquema lógico (SQLite en v1, PostgreSQL en v2; mismo diseño). Todas las tablas sincronizables llevan: `id` (UUIDv7), `created_at`, `updated_at`, `deleted_at` (borrado lógico), `version`; en v2 además `user_id`.
+Esquema de v1 tal como está en `src/db/schema.ts` (la fuente de verdad; 2026-10-15). `id` es UUID v4 en texto (D47); fechas en texto ISO; dinero en centavos (D20); cantidades decimales en texto ("0.5"). Sin `version` ni `deleted_at` en v1 (D45); en v2 se agregan con `user_id`.
 
 ```
-settings            (fila única: nombre_negocio, contacto, moneda ['MXN'], ganancia_default_pct [100],
-                     redondear [true],
-                     gastos_fijos_centavos [0])
+settings            (id = 1 fila única, nombre_negocio [''], contacto [''], moneda ['MXN'],
+                     ganancia_default_pct [100], redondear [true], gastos_fijos_centavos [0], updated_at)
+                     -- la fila se crea al guardar Ajustes por primera vez; antes, BACK usa los valores por defecto
                      -- moneda: dato interno, siempre MXN en v1 (no aparece en Ajustes)
                      -- sin IVA/comisión (D31), tramos fijos (D32), piezas iniciales = 1 (D33), solo tema claro (D34)
 
-units               (id, codigo, tipo[masa|volumen|pieza], factor_a_base)              -- catálogo del sistema
-
-ingredients         (id, nombre, unidad_compra, cantidad_presentacion,
-                     precio_compra_centavos NULL, piezas_por_kg NULL, unidad_habitual, ...sync)
-                     -- sin merma_pct (D30) ni densidad_g_ml (D28); si algún día se agregan,
-                     --   una columna con valor por defecto no cambia ningún cálculo previo
-                     -- obligatorios al crear: nombre, unidad_compra, cantidad_presentacion (D22)
+ingredients         (id, created_at, updated_at, nombre, unidad_compra, cantidad_presentacion,
+                     precio_compra_centavos NULL, piezas_por_kg NULL, unidad_habitual)
+                     -- sin merma_pct (D30) ni densidad_g_ml (D28)
                      -- precio_compra_centavos NULL = "falta precio"
-                     -- piezas_por_kg: estimación (semilla o usuario), ej. huevo ≈ 16 (D26)
+                     -- piezas_por_kg: estimación (sugerido), ej. huevo ≈ 16 (D26)
 
-ingredient_price_history (id, ingredient_id, precio_compra_centavos, cantidad_presentacion, vigente_desde)
+ingredient_price_history (id, ingredient_id → ingredients ON DELETE CASCADE,
+                          precio_compra_centavos, cantidad_presentacion, unidad_compra, vigente_desde)
+                     -- una fila por cada precio (al crear con precio y en cada actualización)
 
-recipes             (id, nombre, notas,
+recipes             (id, created_at, updated_at, nombre, notas [''],
                      vender_por_piezas [false], piezas [1],
                      empaque_centavos [0], gastos_fijos_centavos [0],
-                     ganancia_pct, redondear,
-                     precio_revisado_en NULL, ...sync)
+                     ganancia_pct, redondear, precio_cambio [false])
                      -- entero: piezas = 1; por piezas: piezas ≥ 2 (D38); empaque × piezas (D39)
-                     -- ganancia / redondeo / gastos fijos se copian de Ajustes al crearla
+                     -- ganancia y redondeo se copian de Ajustes al crearla
                      -- sin estado borrador (D40)
-                     -- precio_revisado_en: última vez que el usuario vio el Resultado (aviso "precio cambió")
+                     -- precio_cambio: aviso "precio de insumo cambió" (D46)
 
-recipe_items        (id, recipe_id, ingredient_id, cantidad, unidad,
-                     cobrar_paquete_completo [false], orden, ...sync)
+recipe_items        (id, recipe_id → recipes ON DELETE CASCADE, ingredient_id → ingredients (sin cascade),
+                     cantidad, unidad, cobrar_paquete_completo [false], orden)
                      -- UNIQUE (recipe_id, ingredient_id): sin repetidos (D42)
-                     -- cobrar_paquete_completo: la línea cuesta los paquetes que se abren (D29)
+                     -- sin cascade al ingrediente: la base no deja borrar uno que una receta usa
+                     -- al editar la receta, sus líneas se borran y se vuelven a insertar
                      -- v1.x+: sub-recetas = columna subrecipe_id NULL (ver D19)
 
-recipe_price_snapshots (id, recipe_id, costo_total_centavos, precio_sugerido_centavos,
-                        parametros_json, engine_version, creado_en)
-                        -- foto histórica al guardar/cambiar precios; el cálculo "vivo" NO depende de esto
-
-recipe_images       (recipe_id, mime, miniatura BLOB, imagen BLOB, ancho, alto, ...sync)  -- v1.x, ver abajo
-
-sync_outbox         (id, entidad, entidad_id, operacion, payload, intentos, creado_en)  -- v2: cola de cambios pendientes
+recipe_price_snapshots (id, recipe_id → recipes ON DELETE CASCADE, costo_total_centavos,
+                        precio_sugerido_centavos, parametros_json, engine_version, creado_en)
+                        -- foto al crear/editar la receta, cambiar ganancia/redondeo o subir un insumo,
+                        --   solo si la receta está completa; el cálculo "vivo" NO depende de esto
 ```
+
+*Para después:* `recipe_images (recipe_id, mime, miniatura BLOB, imagen BLOB, ancho, alto)` en v1.x (ver N2) y `sync_outbox (id, entidad, entidad_id, operacion, payload, intentos, creado_en)` en v2. Las unidades no son tabla: viven en `core/unidades.ts`.
 
 *Candidatas VIP (v2.x), no necesarias para v1:* `purchases` (registro de compras: ingrediente, cantidad, precio, fecha, proveedor) y `shopping_lists`.
 
@@ -734,11 +768,12 @@ sync_outbox         (id, entidad, entidad_id, operacion, payload, intentos, crea
 **Decisiones de datos:**
 - **Los totales no son la fuente de verdad:** se calculan al leer (barato con SQLite/Postgres) y el snapshot sirve para historial. Cambiar el precio de la harina "recalcula todo" sin migraciones ni jobs.
 - `ingredient_price_history` permite mostrar tendencias ("la harina subió 18% en 3 meses").
-- **Migraciones versionadas** (Drizzle) desde la primera tabla; la app ejecuta migraciones al abrir la BD.
-- **Una sola fuente de la versión del esquema:** `PRAGMA user_version`, que la app actualiza tras aplicar las migraciones (igual al número de la última migración). Se usa para validar respaldos importados (§12.2). No se guarda una copia en `settings`.
+- **Migraciones versionadas** (Drizzle) desde la primera tabla: `drizzle-kit generate` las escribe en `drizzle/` y `useMigrations` las aplica al abrir la app. Nunca se edita una migración ya publicada; cada cambio es una nueva (ej. `0001_sin_meta.sql`).
+- **Una sola fuente de la versión del esquema:** `PRAGMA user_version`, que la app actualizará tras aplicar las migraciones (igual al número de la última migración). Se usa para validar respaldos importados (§12.2). No se guarda una copia en `settings`. **Pendiente:** se implementa junto con el respaldo.
+- **Llaves foráneas:** `PRAGMA foreign_keys = ON` al abrir la conexión (`src/db/client.ts`); SQLite no las revisa si no se activa.
 - **Moneda:** todos los montos son MXN en v1; `settings.moneda` define la moneda de la base completa (no se mezclan monedas en una misma base). Si en el futuro hay multi-moneda, se añade `currency` por monto (P12).
-- **Aviso "⚠ Precio de insumo cambió" (Home):** se muestra si algún ingrediente de la receta tiene un `ingredient_price_history.vigente_desde` posterior a `recipes.precio_revisado_en`. Desaparece al abrir el Resultado de esa receta (BACK actualiza `precio_revisado_en`).
-- Índices: `recipes(updated_at)`, `recipes(nombre)`, `recipe_items(recipe_id)`, `ingredients(nombre)`.
+- **Aviso "⚠ Precio de insumo cambió" (Home):** al actualizar el precio de un ingrediente, la misma transacción pone `recipes.precio_cambio = true` en las recetas que lo usan. Desaparece al abrir el Resultado de esa receta (BACK lo regresa a `false`) (D46).
+- Índices: `recipes(nombre)`, `ingredients(nombre)`, `recipe_items` único `(recipe_id, ingredient_id)`, `ingredient_price_history(ingredient_id)`, `recipe_price_snapshots(recipe_id)`.
 - Si hay variantes en el futuro, se decidirán según la nota N1 (§5).
 
 ### 12.2 Respaldo: exportar / importar el archivo `.db` (D11)
@@ -758,7 +793,8 @@ Mismo sistema que la app Tienda (ver §8): se exporta e importa el archivo de SQ
 
 ### 12.3 Ingredientes semilla (sugeridos), sin precio (D14)
 
-- Se distribuyen en un archivo `src/seed/ingredientes.json` con: nombre, unidad de compra, unidad habitual de uso, **piezas por kilo aproximadas** (para lo que se compra por kilo y se usa por pieza: huevo ≈ 16, limón, plátano, etc.) y si es empaque. **Sin precios** (cada lugar tiene precios distintos).
+- Se distribuyen en `src/seed/sugeridos.ts` con: nombre, unidad de compra, unidad habitual de uso y **piezas por kilo aproximadas** (para lo que se compra por kilo y se usa por pieza: huevo ≈ 16, limón, plátano, etc.). **Sin precios** (cada lugar tiene precios distintos). Hoy son 8 de ejemplo; la lista real sale de la investigación (§16).
+- No confundir con `src/seed/ejemplos.ts`: recetas e ingredientes de prueba que solo se cargan desde la sección "Desarrollo" de Ajustes (D48).
 - No se precargan en la base: aparecen en el selector como **"Sugeridos"**. Al usar uno por primera vez, la app abre el formulario "¿Cuánto pagaste?" (presentación y precio) y lo crea en la base del usuario.
 - Mientras un ingrediente no tenga precio, las recetas muestran "falta precio" y el costo se marca como incompleto.
 - **Qué ingredientes incluir** queda como investigación (ver §16).
@@ -1199,7 +1235,7 @@ Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), co
 |---|---|---|
 | **F0 — Decisiones y diseño** | Cerrar preguntas abiertas, golden cases de cálculo, wireframes de V2–V5 | 6–10 |
 | **F1 — Base técnica + `core`** | Fijar SDK (§9.1), entorno de dev build en Windows (Android Studio + JDK 17, `npx expo run:android`), proyecto Expo, TypeScript, lint/CI (`expo-doctor`, `expo install --check`), `contract`, motor de cálculo (markup, gastos fijos % / monto, redondeo por tramos, unidad de venta, validaciones), conversión de unidades (incluido kg↔pieza), **tests golden** | 18–24 |
-| **F2 — Persistencia + adaptador Local** | Esquema Drizzle, migraciones, repositorios SQLite (expo-sqlite), `LocalApiAdapter` que cumple el contrato | 14–18 |
+| **F2 — Persistencia + adaptador Local** ✅ (2026-10-15) | Esquema Drizzle, migraciones, repositorios SQLite (expo-sqlite), adaptador local (`createLocalApi`) que cumple el contrato, datos de ejemplo de desarrollo, pruebas sobre SQLite real | 14–18 |
 | **F3 — Design system + navegación** | Tokens, componentes base, tabs, estados vacío/carga/error (solo tema claro, D34) | 10–14 |
 | **F4 — Recetas y Resultado** | V2, V3, V4, V5 con preview en vivo, creación de ingredientes desde la receta, entero/piezas, simulador de ganancia, "falta precio" | 26–32 |
 | **F5 — Ingredientes, ajustes, respaldo** | V6, V7, V8 (gastos fijos simples), V9 + recálculo e impacto de precios + ingredientes sugeridos + exportar/importar `.db` | 14–19 |
