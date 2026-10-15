@@ -1,6 +1,6 @@
 // La "ventanilla" (ROADMAP §7): lo único que las pantallas conocen para pedir
-// o guardar datos. Hoy la atiende un adaptador en memoria; después, uno con
-// SQLite (LocalApiAdapter) y en v2 uno por HTTP. Las pantallas no cambian.
+// o guardar datos. En v1 la atiende el adaptador local (src/api/local/servicios.ts,
+// sobre SQLite); en v2, uno por HTTP. Las pantallas no cambian.
 import type {
   IngredientDetail,
   IngredientListItem,

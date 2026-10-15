@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, queryKeys } from "@/api";
@@ -93,7 +94,8 @@ export default function IngredienteScreen() {
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ title: ing.nombre }} />
-      <ScrollView
+      <KeyboardAwareScrollView
+        bottomOffset={spacing.lg}
         contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
         keyboardShouldPersistTaps="handled">
         {!ing.precioPaquete && (
@@ -147,7 +149,7 @@ export default function IngredienteScreen() {
           onPress={confirmarEliminar}
           style={styles.deleteButton}
         />
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }

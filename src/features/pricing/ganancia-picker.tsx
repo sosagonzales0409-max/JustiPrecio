@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
+import { GANANCIA_MAX } from "@/contract/pricing";
 import { Chip } from "@/ui/chip";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 
@@ -17,10 +18,23 @@ export function GananciaPicker({ value, onChange }: Props) {
   const [editando, setEditando] = useState(esOtro);
   const [texto, setTexto] = useState(esOtro ? String(value) : "");
 
-  const aplicarTexto = () => {
-    const numero = parseInt(texto, 10);
-    if (Number.isFinite(numero) && numero >= 0) onChange(numero);
-    else setTexto(String(value));
+  // Se aplica mientras se escribe: en Android, esconder el teclado no siempre
+  // termina la edición, y el valor se quedaría sin llegar a la pantalla.
+  // Más del tope se queda en el tope (si no, Guardar fallaría sin aviso).
+  const escribir = (t: string) => {
+    const limpio = t.replace(/\D/g, "");
+    if (limpio === "") {
+      setTexto("");
+      return;
+    }
+    const numero = Math.min(parseInt(limpio, 10), GANANCIA_MAX);
+    setTexto(String(numero));
+    onChange(numero);
+  };
+
+  // Al terminar, un campo vacío regresa al valor vigente.
+  const alTerminar = () => {
+    if (texto === "") setTexto(String(value));
   };
 
   return (
@@ -51,9 +65,9 @@ export function GananciaPicker({ value, onChange }: Props) {
         <View style={styles.otro}>
           <TextInput
             value={texto}
-            onChangeText={(t) => setTexto(t.replace(/\D/g, ""))}
-            onEndEditing={aplicarTexto}
-            onSubmitEditing={aplicarTexto}
+            onChangeText={escribir}
+            onEndEditing={alTerminar}
+            onSubmitEditing={alTerminar}
             keyboardType="number-pad"
             autoFocus
             maxLength={4}

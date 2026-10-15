@@ -1,13 +1,20 @@
-// Qué adaptador atiende la ventanilla. Cuando exista SQLite, solo cambia esta línea.
+// Qué adaptador atiende la ventanilla: las reglas locales sobre SQLite.
+// En v2, aquí se elegiría el adaptador HTTP; las pantallas no cambian.
+import { db } from "@/db/client";
+import { createRepos } from "@/db/repos";
+import { borrarTodo, cargarEjemplos } from "@/seed/ejemplos";
+
 import type { ApiClient } from "./client";
-import { createMemoryApi } from "./memory/memory-api";
+import { createLocalApi } from "./local/servicios";
 
-// true: la app arranca con recetas e ingredientes de ejemplo · false: arranca en blanco.
-const DATOS_DE_EJEMPLO = false;
+export const api: ApiClient = createLocalApi(createRepos(db));
 
-export const api: ApiClient = createMemoryApi({
-  datosDeEjemplo: DATOS_DE_EJEMPLO,
-});
+// Solo para la sección "Desarrollo" de Ajustes (__DEV__). No es parte de
+// ApiClient: en la app publicada no existe.
+export const desarrollo = {
+  cargarEjemplos: async () => cargarEjemplos(db),
+  borrarTodo: async () => borrarTodo(db),
+};
 
 // Claves de caché de TanStack Query: cada pantalla pide lo suyo (R2).
 export const queryKeys = {

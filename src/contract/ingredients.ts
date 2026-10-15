@@ -21,6 +21,11 @@ export const UNIDAD_LABEL: Record<Unidad, string> = {
   pza: "pza",
 };
 
+// Etiqueta según la cantidad: "1 taza", "2 tazas", "0.5 tazas". Las abreviaturas
+// (g, ml, cda…) no cambian.
+export const etiquetaUnidad = (cantidad: string, unidad: Unidad) =>
+  unidad === "taza" && Number(cantidad) !== 1 ? "tazas" : UNIDAD_LABEL[unidad];
+
 // Equivalencia que se muestra al usar una medida de cocina (D28).
 export const EQUIVALENCIA_MEDIDA: Partial<Record<Unidad, string>> = {
   taza: "1 taza = 240 ml",

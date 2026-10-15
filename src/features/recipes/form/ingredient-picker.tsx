@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, queryKeys } from "@/api";
@@ -97,7 +98,10 @@ export function IngredientPicker({ visible, mode, yaAgregados = [], onClose, onS
         {mode === "crear" ? (
           <>
             <Text style={styles.title}>Nuevo ingrediente</Text>
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <KeyboardAwareScrollView
+              bottomOffset={spacing.lg}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
               {/* key: el formulario se monta de nuevo (vacío) cada vez que se abre */}
               <NewIngredientForm
                 key={String(visible)}
@@ -109,7 +113,7 @@ export function IngredientPicker({ visible, mode, yaAgregados = [], onClose, onS
               <Pressable onPress={close} hitSlop={8} style={styles.cancel}>
                 <Text style={styles.cancelLabel}>Cancelar</Text>
               </Pressable>
-            </ScrollView>
+            </KeyboardAwareScrollView>
           </>
         ) : (
           <>

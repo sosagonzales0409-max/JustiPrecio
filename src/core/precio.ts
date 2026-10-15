@@ -3,6 +3,10 @@
 import { Big } from "./decimal";
 import { redondearPorTramos } from "./redondeo";
 
+// Versión de las fórmulas de costeo y precio. Súbela si cambia el resultado
+// para los mismos datos; se guarda en las fotos del precio (ROADMAP §13).
+export const ENGINE_VERSION = "1";
+
 export interface EntradaPrecio {
   costoTotal: Big; // costo del lote completo (ingredientes + gastos fijos + empaques)
   piezas: number; // 1 si se vende entero

@@ -3,7 +3,8 @@ import { router, Stack, useNavigation } from "expo-router";
 import { usePreventRemove } from "expo-router/react-navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PrimaryButton } from "@/ui/primary-button";
@@ -70,11 +71,15 @@ export function RecipeWizard({ titulo, defaultValues, textoGuardar, guardando, g
         }}
       />
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {/* Se desplaza solo para que el campo enfocado quede arriba del teclado. */}
+      <KeyboardAwareScrollView
+        bottomOffset={spacing.lg}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled">
         {paso === 1 && <StepDatos control={control} setValue={setValue} />}
         {paso === 2 && <StepIngredientes control={control} />}
         {paso === 3 && <StepEmpaque control={control} />}
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>
         {paso === 1 ? (

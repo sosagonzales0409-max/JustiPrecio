@@ -32,8 +32,9 @@ export const Toast = {
 export function ToastHost() {
   const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<{ mensaje: string; tipo: ToastType } | null>(null);
-  const opacidad = useRef(new Animated.Value(0)).current;
-  const traslacion = useRef(new Animated.Value(20)).current;
+  // Se crean una sola vez (useState con función); un ref no puede leerse al dibujar.
+  const [opacidad] = useState(() => new Animated.Value(0));
+  const [traslacion] = useState(() => new Animated.Value(20));
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {

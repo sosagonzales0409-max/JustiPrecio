@@ -1,6 +1,19 @@
 // Respuesta de la pantalla Resultado (V5): api.getPricing(id) y
 // api.previewPricing(id, opciones). Todo llega calculado y formateado (R3).
+import { z } from "zod";
+
 import type { Money } from "./recipes";
+
+// Tope de la ganancia que se puede escribir en "Otro".
+export const GANANCIA_MAX = 1000;
+
+export const gananciaPctSchema = z.number().int().min(0).max(GANANCIA_MAX);
+
+// Entrada de api.previewPricing / api.saveSaleOptions.
+export const pricingOptionsSchema = z.object({
+  gananciaPct: gananciaPctSchema,
+  redondear: z.boolean(),
+});
 
 export interface PricingLine {
   nombre: string;

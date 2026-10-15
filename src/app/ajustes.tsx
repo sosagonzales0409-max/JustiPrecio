@@ -6,15 +6,15 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
   View,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { api, queryKeys } from "@/api";
+import { api, desarrollo, queryKeys } from "@/api";
 import { settingsSchema, type Settings } from "@/contract/settings";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
 import { IconChevron } from "@/ui/icons";
@@ -24,8 +24,8 @@ import { TextField } from "@/ui/text-field";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
-// El respaldo .db llega con SQLite; antes no hay archivo que exportar.
-const proximamente = () => Alert.alert("Próximamente", "Disponible cuando tus datos se guarden en el teléfono.");
+// El respaldo .db (exportar/importar) todavía no está hecho.
+const proximamente = () => Alert.alert("Próximamente", "Pronto podrás respaldar tus datos.");
 
 // Ajustes (V9): se carga y luego se muestra el formulario.
 export default function AjustesScreen() {
@@ -54,8 +54,23 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
     onError: () => Toast.show("No se pudieron guardar los ajustes", "error"),
   });
 
+  // Solo desarrollo: pide confirmación, ejecuta y hace que todas las pantallas recarguen.
+  const confirmar = (titulo: string, mensaje: string, boton: string, accion: () => Promise<void>) =>
+    Alert.alert(titulo, mensaje, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: boton,
+        style: "destructive",
+        onPress: () =>
+          accion()
+            .then(() => queryClient.invalidateQueries())
+            .catch(() => Toast.show("No se pudo completar", "error")),
+      },
+    ]);
+
   return (
-    <ScrollView
+    <KeyboardAwareScrollView
+      bottomOffset={spacing.lg}
       contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
       keyboardShouldPersistTaps="handled">
       <Seccion titulo="Mi negocio" />
@@ -141,13 +156,41 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
         <Fila texto="Importar respaldo" onPress={proximamente} />
       </View>
 
+      {__DEV__ && (
+        <>
+          <Seccion titulo="Desarrollo (no sale en la app publicada)" />
+          <View style={styles.card}>
+            <Fila
+              texto="Cargar ejemplos"
+              onPress={() =>
+                confirmar("¿Cargar ejemplos?", "Se reemplazan tus recetas e ingredientes.", "Cargar", async () => {
+                  await desarrollo.cargarEjemplos();
+                  Toast.show("Ejemplos cargados");
+                })
+              }
+            />
+            <View style={styles.divider} />
+            <Fila
+              texto="Borrar todo"
+              onPress={() =>
+                confirmar("¿Borrar todo?", "La app queda como recién instalada.", "Borrar", async () => {
+                  await desarrollo.borrarTodo();
+                  reset(await api.getSettings());
+                  Toast.show("Datos borrados");
+                })
+              }
+            />
+          </View>
+        </>
+      )}
+
       <Seccion titulo="Acerca de" />
       <Text style={styles.version}>Versión {Constants.expoConfig?.version ?? "—"}</Text>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   );
 }
 
-// Título de sección, como en Ajustes de Tienda: chico, en mayúsculas y gris.
+// Título de sección: chico, en mayúsculas y gris.
 function Seccion({ titulo }: { titulo: string }) {
   return <Text style={styles.section}>{titulo}</Text>;
 }
