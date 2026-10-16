@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { db } from '@/db/client';
+import { db, guardarVersionEsquema, migraciones } from '@/db/client';
+import { limpiarTemporales } from '@/db/respaldo';
 import { colors, fontSize } from '@/ui/theme';
 import { ToastHost } from '@/ui/toast';
-import migrations from '../../drizzle/migrations';
 
 // Caché de datos por pantalla (TanStack Query). Una sola para toda la app.
 const queryClient = new QueryClient();
@@ -19,7 +20,15 @@ export default function RootLayout() {
   // (su altura varía por teléfono, por eso se usa insets.top).
   const insets = useSafeAreaInsets();
   // Crea o actualiza las tablas antes de mostrar cualquier pantalla.
-  const { success, error } = useMigrations(db, migrations);
+  const { success, error } = useMigrations(db, migraciones);
+
+  // Ya migrada: se anota la versión (viaja en los respaldos) y se borran
+  // archivos temporales de respaldos anteriores.
+  useEffect(() => {
+    if (!success) return;
+    guardarVersionEsquema();
+    limpiarTemporales();
+  }, [success]);
 
   if (error) {
     return (

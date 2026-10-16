@@ -2,6 +2,7 @@
 // En v2, aquí se elegiría el adaptador HTTP; las pantallas no cambian.
 import { db } from "@/db/client";
 import { createRepos } from "@/db/repos";
+import { borrarAntesDeImportar } from "@/db/respaldo";
 import { borrarTodo, cargarEjemplos } from "@/seed/ejemplos";
 
 import type { ApiClient } from "./client";
@@ -13,7 +14,12 @@ export const api: ApiClient = createLocalApi(createRepos(db));
 // ApiClient: en la app publicada no existe.
 export const desarrollo = {
   cargarEjemplos: async () => cargarEjemplos(db),
-  borrarTodo: async () => borrarTodo(db),
+  // También se va el "antes" de la última importación: si no, "Volver a tus
+  // datos" ofrecería lo que se acaba de borrar a propósito.
+  borrarTodo: async () => {
+    borrarTodo(db);
+    borrarAntesDeImportar();
+  },
 };
 
 // Claves de caché de TanStack Query: cada pantalla pide lo suyo (R2).

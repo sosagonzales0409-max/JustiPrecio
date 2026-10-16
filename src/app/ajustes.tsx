@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
@@ -16,6 +17,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, desarrollo, queryKeys } from "@/api";
 import { settingsSchema, type Settings } from "@/contract/settings";
+import {
+  compartirCopia,
+  descartarCopia,
+  elegirArchivo,
+  ErrorCopia,
+  exportarCopia,
+  fechaAntesDeImportar,
+  guardarCopia,
+  reemplazarConCopia,
+  revisarAntesDeImportar,
+  revisarCopia,
+  tieneDatos,
+  type CopiaExportada,
+  type CopiaRevisada,
+} from "@/db/respaldo";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
 import { IconChevron } from "@/ui/icons";
 import { MoneyField } from "@/ui/money-field";
@@ -23,9 +39,6 @@ import { PrimaryButton } from "@/ui/primary-button";
 import { TextField } from "@/ui/text-field";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
-
-// El respaldo .db (exportar/importar) todavía no está hecho.
-const proximamente = () => Alert.alert("Próximamente", "Pronto podrás respaldar tus datos.");
 
 // Ajustes (V9): se carga y luego se muestra el formulario.
 export default function AjustesScreen() {
@@ -53,6 +66,13 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
     },
     onError: () => Toast.show("No se pudieron guardar los ajustes", "error"),
   });
+
+  // Los datos cambiaron por completo (importar, borrar todo): todas las
+  // pantallas recargan y el formulario toma los Ajustes nuevos.
+  const datosCambiados = async () => {
+    await queryClient.invalidateQueries();
+    reset(await api.getSettings());
+  };
 
   // Solo desarrollo: pide confirmación, ejecuta y hace que todas las pantallas recarguen.
   const confirmar = (titulo: string, mensaje: string, boton: string, accion: () => Promise<void>) =>
@@ -150,11 +170,7 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
       )}
 
       <Seccion titulo="Mis datos" />
-      <View style={styles.card}>
-        <Fila texto="Exportar respaldo" onPress={proximamente} />
-        <View style={styles.divider} />
-        <Fila texto="Importar respaldo" onPress={proximamente} />
-      </View>
+      <TarjetaRespaldo onDatosCambiados={datosCambiados} />
 
       {__DEV__ && (
         <>
@@ -175,7 +191,7 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
               onPress={() =>
                 confirmar("¿Borrar todo?", "La app queda como recién instalada.", "Borrar", async () => {
                   await desarrollo.borrarTodo();
-                  reset(await api.getSettings());
+                  await datosCambiados();
                   Toast.show("Datos borrados");
                 })
               }
@@ -189,6 +205,168 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
     </KeyboardAwareScrollView>
   );
 }
+
+// Exportar / importar el archivo de datos (src/db/respaldo.ts) y volver a los
+// datos de antes de la última importación.
+function TarjetaRespaldo({ onDatosCambiados }: { onDatosCambiados: () => Promise<void> }) {
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  // Se lee en cada render: es solo revisar si existe un archivo.
+  const antes = fechaAntesDeImportar();
+
+  const exportar = () => {
+    let copia: CopiaExportada;
+    try {
+      copia = exportarCopia();
+    } catch (error) {
+      console.error("exportarCopia", error);
+      Alert.alert("No se pudo crear el respaldo", "Inténtalo de nuevo.");
+      return;
+    }
+    Alert.alert("Respaldo listo", `${copia.nombre}\n\nGuárdalo fuera del teléfono: Drive, correo o WhatsApp.`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Compartir",
+        onPress: () =>
+          compartirCopia(copia).catch((error) => {
+            console.error("compartirCopia", error);
+            Alert.alert("No se pudo compartir", "Inténtalo de nuevo o usa «Guardar».");
+          }),
+      },
+      {
+        text: "Guardar",
+        onPress: () =>
+          guardarCopia(copia)
+            .then(() => Toast.show("Respaldo guardado"))
+            .catch((error) => {
+              if (cancelado(error)) return;
+              console.error("guardarCopia", error);
+              Alert.alert("No se pudo guardar", "Inténtalo de nuevo o usa «Compartir».");
+            }),
+      },
+    ]);
+  };
+
+  // Revisa la copia (sin tocar los datos) y la muestra para confirmar.
+  const revisarYConfirmar = async (
+    revisar: () => Promise<CopiaRevisada>,
+    textos: (copia: CopiaRevisada) => { titulo: string; mensaje: string; boton: string; destructivo: boolean },
+    listo: string,
+  ) => {
+    setOcupado("Revisando el respaldo…");
+    let copia: CopiaRevisada;
+    try {
+      copia = await revisar();
+    } catch (error) {
+      if (error instanceof ErrorCopia) {
+        Alert.alert("No se puede usar este archivo", error.message);
+      } else {
+        console.error("revisarCopia", error);
+        Alert.alert("No se pudo leer el archivo", "Inténtalo de nuevo o prueba con otro.");
+      }
+      return;
+    } finally {
+      setOcupado(null);
+    }
+
+    const t = textos(copia);
+    Alert.alert(
+      t.titulo,
+      t.mensaje,
+      [
+        { text: "Cancelar", style: "cancel", onPress: () => descartarCopia(copia) },
+        {
+          text: t.boton,
+          style: t.destructivo ? "destructive" : "default",
+          onPress: async () => {
+            try {
+              reemplazarConCopia(copia);
+            } catch (error) {
+              console.error("reemplazarConCopia", error);
+              Alert.alert("No se pudo importar", "Tus datos no cambiaron.");
+              return;
+            }
+            await onDatosCambiados();
+            Toast.show(listo);
+          },
+        },
+      ],
+      { cancelable: true, onDismiss: () => descartarCopia(copia) },
+    );
+  };
+
+  const cuantos = ({ resumen }: CopiaRevisada) =>
+    [resumen.negocio, `${resumen.recetas} recetas · ${resumen.ingredientes} ingredientes`].filter(Boolean).join("\n");
+
+  const importar = async () => {
+    let elegido;
+    try {
+      elegido = await elegirArchivo();
+    } catch (error) {
+      console.error("elegirArchivo", error);
+      Alert.alert("No se pudo abrir el archivo", "Inténtalo de nuevo.");
+      return;
+    }
+    if (!elegido) return;
+    const archivo = elegido;
+    // App vacía: no hay nada que reemplazar ni que guardar.
+    const vacia = !tieneDatos();
+    revisarYConfirmar(
+      () => revisarCopia(archivo),
+      (copia) =>
+        vacia
+          ? { titulo: "¿Importar estos datos?", mensaje: cuantos(copia), boton: "Importar", destructivo: false }
+          : {
+              titulo: "¿Reemplazar tus datos?",
+              mensaje: `${cuantos(copia)}\n\nSe reemplazan todos tus datos. Podrás volver a ellos.`,
+              boton: "Reemplazar",
+              destructivo: true,
+            },
+      "Datos importados",
+    );
+  };
+
+  const volver = () =>
+    revisarYConfirmar(
+      revisarAntesDeImportar,
+      (copia) => ({
+        titulo: "¿Volver a tus datos anteriores?",
+        mensaje: `${cuantos(copia)}\n\nTus datos actuales se guardan, por si cambias de opinión.`,
+        boton: "Volver",
+        destructivo: true,
+      }),
+      "Datos recuperados",
+    );
+
+  if (ocupado) {
+    return (
+      <View style={[styles.card, styles.row]}>
+        <Text style={styles.rowText}>{ocupado}</Text>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.card}>
+      <Fila texto="Exportar respaldo" onPress={exportar} />
+      <View style={styles.divider} />
+      <Fila texto="Importar respaldo" onPress={importar} />
+      {antes && (
+        <>
+          <View style={styles.divider} />
+          <Fila texto={`Volver a tus datos del ${fechaCorta(antes)}`} onPress={volver} />
+        </>
+      )}
+    </View>
+  );
+}
+
+// El usuario cerró el selector de carpeta sin elegir.
+const cancelado = (error: unknown) => /cancel/i.test(error instanceof Error ? error.message : String(error));
+
+// "15 oct, 18:40"
+const fechaCorta = (fecha: Date) =>
+  fecha.toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 // Título de sección: chico, en mayúsculas y gris.
 function Seccion({ titulo }: { titulo: string }) {
