@@ -47,15 +47,15 @@
 - **Pruebas Vitest (73):** `core`, repositorios y servicios; los dos últimos sobre SQLite real en memoria (`better-sqlite3`) con las mismas migraciones de la app.
 - **Datos de ejemplo:** sección "Desarrollo" en Ajustes (solo `__DEV__`) con "Cargar ejemplos" y "Borrar todo" (D48); datos en `src/seed/ejemplos.ts`. Sugeridos en `src/seed/sugeridos.ts`.
 - **Pantallas:** Recetas (V2), Nueva/Editar receta en 3 pasos con costo en vivo (V3), selector y alta de ingredientes con sugeridos, autocompletar y anti-duplicados (V4), Resultado con ganancia, redondeo, desglose y compra inicial (V5), Ingredientes (V6), Detalle de ingrediente con actualizar precio y eliminar (V7), Ajustes (V9). Formularios con `KeyboardAwareScrollView` (D49).
+- **Respaldo `.db` (2026-10-15):** exportar (compartir o guardar), importar con revisión y migración en memoria, y "Volver a tus datos" (§12.2). `PRAGMA user_version` se escribe al abrir.
 - **Dev build** (`npx expo run:android`) y APK de release probados en teléfono.
 
 **Falta para v1**
-1. **Respaldo `.db`** exportar/importar (§12.2). Al hacerlo, escribir `PRAGMA user_version` tras las migraciones (§12.1); hoy no se escribe.
-2. **Onboarding** (V1).
-3. **Regla ESLint** `no-restricted-imports` para que la UI no importe `core` (R3).
-4. **Pruebas de migración** de una versión vieja del esquema a la nueva (§6.5); hoy solo se prueba el esquema actual.
-5. **Quitar el parche de `react-native-screens`** (`patches/`, D50) cuando Expo suba a 4.29 o más.
-6. Pendientes chicos: decidir si el precio es obligatorio al crear un ingrediente (P19), formatear con Prettier (comillas dobles), historial de precios con gráfica (V7, pospuesto; los datos ya se guardan en `ingredient_price_history`), eliminar receta desde Resultado, `ErrorBoundary` en el layout raíz (pospuesto).
+1. **Onboarding** (V1).
+2. **Regla ESLint** `no-restricted-imports` para que la UI no importe `core` (R3).
+3. **Pruebas de migración** de una versión vieja del esquema a la nueva (§6.5); hoy solo se prueba el esquema actual. Al crear la próxima migración, **importar un respaldo hecho antes de ella** (§12.2).
+4. **Quitar el parche de `react-native-screens`** (`patches/`, D50) cuando Expo suba a 4.29 o más.
+5. Pendientes chicos: decidir si el precio es obligatorio al crear un ingrediente (P19), formatear con Prettier (comillas dobles), historial de precios con gráfica (V7, pospuesto; los datos ya se guardan en `ingredient_price_history`), eliminar receta desde Resultado, `ErrorBoundary` en el layout raíz (pospuesto).
 
 ---
 
@@ -531,7 +531,7 @@ La regla R3 ya se cumple en espíritu: los componentes llaman a `addSale` o `reg
 | Formularios | **react-hook-form + zod** | Lista dinámica de ingredientes con validación |
 | Listas | **FlashList** | Rendimiento en listas largas |
 | Preferencias de UI | **MMKV** (opcional) | Onboarding visto; los datos de negocio van en SQLite |
-| Respaldo `.db` (v1) | `expo-file-system`, `expo-sharing`, `expo-document-picker` | Exportar el archivo, compartirlo y elegir uno para importar (mismo enfoque que Tienda) |
+| Respaldo `.db` (v1) | `expo-file-system` (API nueva: `File`, `Directory`, `Paths`), `expo-sharing` | Guardar en una carpeta, compartir y elegir el archivo a importar (`File.pickFileAsync`); sin `expo-document-picker` (§12.2) |
 | Foto y Compartir (v1.x) | `expo-image-picker`, `expo-image-manipulator`, `react-native-view-shot`, `expo-sharing`, `expo-media-library` | Tomar/elegir foto, reducirla, generar la imagen de la ficha, compartirla y guardarla en galería. **Permisos:** usar el *photo picker* del sistema (no pide permiso de galería) y `expo-media-library` solo con permiso de **escritura**; Google Play restringe `READ_MEDIA_IMAGES` a apps cuya función central sea la galería |
 | Estilos / UI | Tokens de diseño propios + componentes propios (alternativa: NativeWind o Tamagui) | Control visual y consistencia |
 | Formato | `Intl.NumberFormat('es-MX')` (+ `expo-localization`) | Español MX desde el inicio. **i18next es opcional**: como la app es solo en español, los textos pueden vivir en un archivo `src/i18n/es-MX.ts` y migrar a i18next si algún día hay otro idioma |
@@ -597,6 +597,7 @@ calculadora-precios/
 │  ├─ api/                   # client.ts (ApiClient) · index.ts (arma api = createLocalApi(createRepos(db)))
 │  │  └─ local/servicios.ts  #   reglas de v1: validan, calculan con core y usan los repos [+ HTTP en v2]
 │  ├─ db/                    # schema.ts (Drizzle) · client.ts (conexión) · ids.ts · dinero.ts (pesos ↔ centavos)
+│  │                         #   respaldo.ts (exportar / importar .db, §12.2)
 │  │  └─ repos/              #   repositorios SQLite: reciben `db`, solo leen y escriben (D44)
 │  ├─ features/              # componentes por vista (recipes, ingredients, pricing)
 │  ├─ ui/                    # design system: tokens, botones, campos, Toast…
@@ -769,7 +770,7 @@ recipe_price_snapshots (id, recipe_id → recipes ON DELETE CASCADE, costo_total
 - **Los totales no son la fuente de verdad:** se calculan al leer (barato con SQLite/Postgres) y el snapshot sirve para historial. Cambiar el precio de la harina "recalcula todo" sin migraciones ni jobs.
 - `ingredient_price_history` permite mostrar tendencias ("la harina subió 18% en 3 meses").
 - **Migraciones versionadas** (Drizzle) desde la primera tabla: `drizzle-kit generate` las escribe en `drizzle/` y `useMigrations` las aplica al abrir la app. Nunca se edita una migración ya publicada; cada cambio es una nueva (ej. `0001_sin_meta.sql`).
-- **Una sola fuente de la versión del esquema:** `PRAGMA user_version`, que la app actualizará tras aplicar las migraciones (igual al número de la última migración). Se usa para validar respaldos importados (§12.2). No se guarda una copia en `settings`. **Pendiente:** se implementa junto con el respaldo.
+- **Una sola fuente de la versión del esquema:** `PRAGMA user_version`, que la app escribe tras aplicar las migraciones (igual al número de migraciones, `VERSION_ESQUEMA`). Se usa para validar respaldos importados (§12.2). No se guarda una copia en `settings`.
 - **Llaves foráneas:** `PRAGMA foreign_keys = ON` al abrir la conexión (`src/db/client.ts`); SQLite no las revisa si no se activa.
 - **Moneda:** todos los montos son MXN en v1; `settings.moneda` define la moneda de la base completa (no se mezclan monedas en una misma base). Si en el futuro hay multi-moneda, se añade `currency` por monto (P12).
 - **Aviso "⚠ Precio de insumo cambió" (Home):** al actualizar el precio de un ingrediente, la misma transacción pone `recipes.precio_cambio = true` en las recetas que lo usan. Desaparece al abrir el Resultado de esa receta (BACK lo regresa a `false`) (D46).
@@ -778,16 +779,23 @@ recipe_price_snapshots (id, recipe_id → recipes ON DELETE CASCADE, costo_total
 
 ### 12.2 Respaldo: exportar / importar el archivo `.db` (D11)
 
-Mismo sistema que la app Tienda (ver §8): se exporta e importa el archivo de SQLite directamente. Precauciones a tener en cuenta:
+**Hecho (2026-10-15)** en `src/db/respaldo.ts`, con filas en Ajustes → "Mis datos". Mismo flujo que la app Tienda (ver §8). No pasa por `ApiClient` (§11).
 
-- **Exportar:** preferir la **API de respaldo/serialización de `expo-sqlite`** (validar en la prueba de concepto cuál ofrece el SDK elegido) en lugar de copiar el archivo a mano; si se copia el archivo, primero hacer *checkpoint* del modo WAL (`PRAGMA wal_checkpoint(TRUNCATE)`) para que el respaldo incluya los últimos cambios. Compartirlo con el selector del sistema ("Guardar en Drive", "Enviar por WhatsApp", etc.). El nombre del archivo incluye la fecha.
-- **Importar:** el usuario elige un archivo; la app lo copia a una ruta temporal y lo valida **antes** de tocar la base actual:
+- **Exportar:** `VACUUM INTO` genera en la caché `Calculadora-respaldo-AAAA-MM-DD.db`. No se copia el archivo tal cual: los últimos cambios pueden seguir en el `-wal`; `VACUUM INTO` los incluye y compacta. Luego el usuario elige **Compartir** (`expo-sharing`) o **Guardar** (`Directory.pickDirectoryAsync()` + `createFile()` de `expo-file-system`: elige la carpeta y ahí se crea el archivo).
+- **Versión del esquema:** al abrir, después de las migraciones, la app escribe `PRAGMA user_version` = número de migraciones (`VERSION_ESQUEMA` en `src/db/client.ts`). `VACUUM INTO` la conserva dentro del respaldo.
+- **Importar, paso 1 (revisar, sin tocar los datos):** `File.pickFileAsync()` → se leen los **bytes** del archivo y la copia se abre **en memoria** con `deserializeDatabaseSync(bytes)`. Se valida:
   1. Cabecera de SQLite válida (`SQLite format 3`).
-  2. `PRAGMA integrity_check` = `ok`.
-  3. Existen las tablas esperadas de la calculadora.
-  4. `PRAGMA user_version`: si es más nueva que la app, se rechaza ("actualiza la app"); si es más vieja, se **migra** (ver pruebas de migración, §6.5).
-- **Antes de reemplazar:** guardar una **copia automática** de la base actual (por si el usuario se arrepiente o el archivo falla) y cerrar la conexión mientras se reemplaza el archivo.
+  2. `PRAGMA user_version`: si es más nueva que la app, se rechaza ("actualízala"); si es más vieja, se **migra** en memoria con `migrate()` de Drizzle (las mismas migraciones de la app).
+  3. Existen las tablas de la calculadora y `PRAGMA quick_check` = `ok`.
+
+  Se muestra un resumen (negocio, recetas, ingredientes) y se pide confirmación ("¿Importar?" si la app está vacía, "¿Reemplazar?" si no).
+- **Importar, paso 2 (reemplazar):** en **una** transacción, `DELETE` de cada tabla (hijos primero) e `INSERT` de las filas de la copia, con las columnas de esta app. Todo o nada.
+- **Por qué en memoria y no un archivo temporal + `ATTACH`:** se probó primero así (como Tienda) y falló en el teléfono. La copia escrita en caché se abría vacía (versión 0, sin tablas), por la caché de conexiones por ruta de expo-sqlite y/o `-wal` viejos junto al temporal. Con los bytes en memoria no hay ruta, temporal ni `-wal`. **No volver al archivo temporal.**
+- **Copia automática antes de reemplazar:** si hay datos, se guardan con `VACUUM INTO` en documentos (`antes-de-importar.db`; documentos y no caché, porque Android puede vaciar la caché). Aparece "Volver a tus datos del …", que se revisa e importa como cualquier respaldo (y guarda los datos actuales a su vez). "Borrar todo" (Desarrollo) también lo borra.
+- **Temporales:** las copias exportadas se borran al abrir la app y antes de cada exportación (nunca justo después de compartir: la app que recibe puede seguir leyendo).
 - **Importar reemplaza todo:** no mezcla datos. Se avisa con claridad y se pide confirmación.
+- **Pendiente de probar:** importar un respaldo de una versión anterior del esquema. Hoy todos son de la versión actual; probarlo al crear la próxima migración (ver §0).
+- **Sin recordatorio de respaldo** por ahora (Tienda lo tiene; aquí no hay ventas que contar).
 - Las fotos (v1.x) viajan dentro del `.db` (N2).
 - En v2 la nube (VIP) añade respaldo automático; el `.db` sigue sirviendo para usuarios gratis.
 
