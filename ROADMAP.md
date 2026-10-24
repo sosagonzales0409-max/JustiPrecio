@@ -25,7 +25,7 @@
 10. [Estructura del repositorio](#10-estructura-del-repositorio)
 11. [Contrato por vista](#11-contrato-por-vista)
 12. [Modelo de datos y respaldo](#12-modelo-de-datos-y-respaldo)
-13. [v2: nube, suscripción VIP y escalabilidad](#13-v2-nube-suscripción-vip-y-escalabilidad)
+13. [Suscripción VIP (desde v1) y nube (v2, en duda)](#13-suscripción-vip-desde-v1-y-nube-v2-en-duda)
 14. [Vistas y diseño sugerido](#14-vistas-y-diseño-sugerido)
 15. [Roadmap y estimación](#15-roadmap-y-estimación)
 16. [Investigaciones necesarias](#16-investigaciones-necesarias)
@@ -74,7 +74,7 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + empa
 | D4 | **Arquitectura hexagonal ligera** | `ApiClient` (puerto) + adaptadores `Local` (v1) / `Http` (v2) + carpeta `core` + repositorios (ver §7). Los repositorios no tienen interfaz propia (D44) |
 | D5 | **Los datos se piden por vista** | Contrato por pantalla, sin cargar todo al iniciar (ver §11). Sin paginación en v1 (D43) |
 | D6 | **v1 100% local, sin login** | SQLite, funciona offline, sin cuenta |
-| D7 | **La nube (v2) es solo para suscriptores (VIP)** | Cobro con **Google Play**; cuenta de usuario solo al activar la nube (ver §13) |
+| D7 | ~~**La nube (v2) es solo para suscriptores (VIP)**~~ *Reemplazada por D58: VIP desde v1, local* | Cobro con **Google Play**; cuenta de usuario solo al activar la nube (ver §13) |
 | D8 | **Offline-first también en v2** | El SQLite local nunca desaparece; la nube se suma encima como respaldo/sync |
 | D9 | **El stock de ingredientes no es función central** | Se prefieren *registro de compras* y *plan de compras* (D52) (ver §5 y §13.2) |
 | D10 | **La calculadora básica siempre es gratis** | Es el gancho de adquisición; lo VIP son extras |
@@ -121,6 +121,14 @@ Diferenciador buscado: no solo costo de ingredientes, sino **gastos fijos + empa
 | D51 | **Sin historial de precios** | Se quitaron `ingredient_price_history` y `recipe_price_snapshots` (migración `0005_sin_historial`) y `ENGINE_VERSION`. No cambiaban ningún cálculo (se costea con el último precio, D13) y nadie los leía; lo útil al cambiar un precio ya lo dan el aviso de recetas afectadas y "precio cambió" (D46). Para el público de la app, una tendencia de precios no dice qué hacer (2026-10-24) |
 | D52 | **Plan de compras = plan de producción + lista de compras** | Una sola pantalla (V12): se eligen **una o varias recetas** y cuántas veces se hace cada una; BACK suma cada ingrediente entre recetas **antes** de redondear a paquetes y devuelve qué comprar, cuánto sobra y el total. No se guarda: se arma cada vez. Se abre desde el **encabezado de Recetas**. Es **VIP**; la "Compra inicial" de Resultado (una receta, una vez, D41) es la versión gratis. Mientras no se decida cómo cobrar, se programa sin candado (ver §5.1) (2026-10-24) |
 | D53 | **Alcance de v1.x reducido** | Quedan **Duplicar receta** y el **Plan de compras** (D52), además de Foto + Compartir (hecho). Fuera por ahora: categorías y favoritos (con 5–10 recetas basta el buscador, D43). Sub-recetas pasan a §20 (2026-10-24) |
+| D54 | **"Usar tu propio precio" en Resultado** (v1.x) | Switch + campo con el precio al que ya vende (por pieza si es por piezas). Se guarda en `recipes.precio_propio_centavos` (NULL = usa el sugerido) con "Guardar cambios". Encendido: el precio grande es el suyo y abajo "Sugerido: $X"; se ocultan ganancia y redondeo; el desglose muestra su ganancia real o "⚠ Pierdes $X". Ese precio se usa también en Recetas (con "⚠ Pierdes dinero") y en Compartir. Reemplaza la idea de "aviso de precio mínimo" (2026-10-24) |
+| D55 | **Actualizar precios rápido** (v1.x, VIP) | Pantalla con todos los ingredientes y su precio editable; se abre con un ícono en el encabezado de Ingredientes. Solo el precio (el paquete se cambia en el detalle). BACK guarda todo en una transacción y marca "precio cambió" en las recetas afectadas. Sin candado hasta decidir el cobro (2026-10-24) |
+| D57 | **Sin onboarding** | La app ya guía en cada paso (pantalla vacía con un solo botón, asistente de 3 pasos con ayudas, avisos en contexto). Se descarta V1 y no se agregan ayudas extra por ahora (2026-10-24) |
+| D58 | **Suscripción VIP desde v1, local, con RevenueCat** (reemplaza a D7) | Sin servidor ni cuenta. El estado VIP no va en SQLite (viaja en el respaldo); lo da RevenueCat. Se hace antes del cierre de v1. Ver §13.0 (2026-10-24) |
+| D59 | **Gratis hasta 10 recetas, con candado suave** | Al llegar a 10 no se puede crear ni duplicar; todas las recetas existentes siguen funcionando, también si vence la suscripción. Importar un respaldo con más sí se permite. La regla va en BACK (2026-10-24) |
+| D60 | **Precio VIP: $40 MXN al mes o $300 al año, 7 días gratis en ambos** | Apps parecidas: calculadora gratis y extras de pago; en México $39–$139/mes, fuera ~$4–10 USD/mes o ~$40 USD/año. Google retiene ~15% en suscripciones (2026-10-24) |
+| D61 | **Qué es VIP** | Recetas ilimitadas, Lista del súper (D52), Actualizar precios rápido (D55) y plantillas Vitrina y Etiqueta. Fiesta es gratis. La calculadora y lo demás siguen gratis (D10) (2026-10-24) |
+| D56 | **Recordatorio de respaldo** (v1.x) | Ajustes muestra "Último respaldo: hace N días". En Recetas, aviso "Respalda tus recetas" solo si **hubo cambios después del último respaldo** y pasaron más de 30 días (desde el respaldo, o desde el primer dato si nunca hubo). "Ahora no" lo esconde 7 días. Fechas en `settings` (2026-10-24) |
 
 ---
 
@@ -184,6 +192,7 @@ En v1 no hay servidor, pero R3 se cumple igual con un **"backend embebido"**:
 - **Compartir** (imagen con precio) + **foto opcional del producto** (hecho).
 - **Duplicar receta**.
 - **Plan de compras** con una o varias recetas (D52, VIP).
+- **Usar tu propio precio** (D54), **actualizar precios rápido** (D55, VIP) y **recordatorio de respaldo** (D56).
 - Fuera por ahora (D53): categorías, favoritos y sub-recetas (§20).
 
 ### v2 — Nube y suscripción VIP (mucho después)
@@ -821,11 +830,22 @@ business_logo       (id = 1 fila única, imagen_base64, ancho, alto, updated_at)
 
 ---
 
-## 13. v2: nube, suscripción VIP y escalabilidad
+## 13. Suscripción VIP (desde v1) y nube (v2, en duda)
 
-> Esta sección es para **dejar el diseño listo**; la v2 se hará mucho después de la v1. Pagos, fiscal y publicación se tratan después de v1.
+### 13.0 VIP local con RevenueCat (D58–D61, 2026-10-24)
 
-### 13.1 Modelo de datos y sync: offline-first
+La app sale a Google Play **con suscripción desde el primer despliegue**, sin servidor propio ni cuenta de usuario. Se hace **antes del cierre de v1**.
+
+- **Librería:** `react-native-purchases` (RevenueCat), la más usada en React Native y una de las dos que recomienda Expo. Valida las compras con Google en sus servidores, maneja renovaciones, cancelaciones, gracia y "restaurar compras", y guarda el último estado sin internet. Requiere dev build (ya se usa, D21).
+- **El estado VIP NO se guarda en SQLite:** el respaldo `.db` viaja completo (D11); si importar un respaldo diera VIP, cualquiera lo compartiría. Lo da RevenueCat (ligado a la cuenta de Google del teléfono). Sin migraciones.
+- **Dónde va el código:** `src/features/suscripcion/` (inicia RevenueCat en el layout raíz, hook `useVip()`), pantalla `src/app/vip.tsx` (beneficios, precio que da Play, suscribirse, restaurar, texto de renovación automática) y fila "Tu suscripción" en Ajustes (estado, administrar en Play, **ID para soporte** copiable).
+- **Candados en la UI** (🛒, 🏷️, plantillas) y **el límite de recetas en BACK** (`saveRecipe`, `duplicateRecipe`): `createLocalApi` recibe una función `esVip()`, que en pruebas se simula.
+- **Regalar VIP (ej. familia, soporte):** desde el panel de RevenueCat, "Grant" de un *promotional entitlement* al ID de esa persona (por eso se muestra en Ajustes), por un tiempo o de forma indefinida. No pasa por Google ni cobra. Si desinstala, su ID anónimo cambia y hay que volver a darlo. **Nada de códigos secretos dentro de la app** (Google puede considerarlo funcionalidad oculta).
+- **Revisión de Google:** si hay funciones detrás de una suscripción, Play Console → Contenido de la app → **Acceso a la app** pide instrucciones (en inglés) para que el revisor llegue a ellas. Opciones a confirmar al publicar: un código promocional de Google Play para la suscripción, válido durante la revisión, o explicar la prueba gratis de 7 días. Además, una lista de qué es gratis y qué es VIP.
+
+**Estimación:** 10–14 h de código + configurar Play Console y RevenueCat + probar compras en un canal de prueba (las compras no se pueden probar en el dev build normal).
+
+### 13.1 Nube: modelo de datos y sync offline-first (v2, en duda)
 
 Como el uso gratuito es 100% local, el **SQLite local nunca desaparece**; la nube se suma encima solo para suscriptores.
 
@@ -844,14 +864,17 @@ Como el uso gratuito es 100% local, el **SQLite local nunca desaparece**; la nub
 
 **Principio (D10):** la calculadora básica siempre es gratis. Lo VIP son extras.
 
-| Gratis | VIP (suscripción) |
+**Desde v1 (D59–D61):**
+
+| Gratis | VIP — $40 MXN al mes o $300 al año, 7 días gratis en ambos |
 |---|---|
-| Calculadora completa, local, offline; respaldo manual `.db` | **Respaldo y sincronización en la nube, multidispositivo** (función ancla) |
-| Recetas e ingredientes (límite por definir, P13) | Recetas ilimitadas |
-| "Compra inicial" de una receta en Resultado (D41) | **Plan de compras** con una o varias recetas (D52, v1.x) |
-| Compartir con marca de agua (por definir) | Compartir sin marca de agua |
-| — | **Registro de compras** (cantidad, precio, fecha) → costo promedio |
-| — | Plantillas de recetas |
+| Calculadora completa, local, offline; respaldo `.db`; Tu precio (D54); recordatorio de respaldo | |
+| **Hasta 10 recetas** (candado suave, D59) | **Recetas ilimitadas** |
+| "Compra inicial" de una receta en Resultado (D41) | **Lista del súper** con una o varias recetas (D52) |
+| Ingredientes y su precio uno por uno | **Actualizar precios rápido** (D55) |
+| Compartir con la plantilla **Fiesta** | Plantillas **Vitrina** y **Etiqueta** |
+
+**Para después (sin decidir):** respaldo y sincronización en la nube (v2, en duda), registro de compras → costo promedio, pago único "de por vida".
 
 **Sobre el stock de ingredientes (D9):** no se recomienda como función central. El dolor de esta app es "¿cuánto cobro?", no "¿cuánta harina me queda?"; el inventario exige capturar cada compra y cada uso, y los usuarios caseros suelen abandonarlo (un stock desactualizado no sirve). Además se solapa con la app Tienda y con la idea 02, donde sí es natural. El *plan de compras* y el *registro de compras* dan el valor con menos fricción.
 
@@ -886,16 +909,21 @@ Toca "Activar respaldo en la nube"
 |---|---|
 | **Usuario gratis** desinstala | Pierde sus datos locales (SQLite se borra con la app), salvo que haya exportado un respaldo `.db`. Es el mejor argumento de venta de la nube: "no pierdas tus recetas" |
 | **Suscriptor** reinstala | Inicia sesión con Google; su suscripción se reconoce (no paga de nuevo) y sus datos bajan de la nube |
-| **Suscripción vencida** | Los datos locales siguen funcionando. La nube pasa a solo lectura o a periodo de gracia (decisión pendiente, P14) |
+| **Suscripción vencida (v1)** | Nada se borra. Todas las recetas siguen funcionando (ver, editar, compartir); con 10 o más no se pueden crear ni duplicar (D59). Lista del súper, Actualizar precios y las plantillas VIP se bloquean; la ficha vuelve a Fiesta |
+| **Suscripción vencida (v2, nube)** | Los datos locales siguen funcionando. La nube pasa a solo lectura o a periodo de gracia (decisión pendiente, P14) |
 | **Nuevo teléfono, mismo usuario** | Inicia sesión, restaura compras y hace *pull* |
 | **Instalación nueva con datos locales y datos en nube** | Se fusionan por UUID (last-write-wins); mostrar un resumen antes de confirmar |
 
 Google Play ofrece **periodo de gracia** y **cuenta en espera** para cobros fallidos: conviene activarlos para no perder suscriptores por una tarjeta que falla un día.
 
-### 13.5 Requisitos para publicar la suscripción (post-v1)
-- Cuenta de desarrollador de Google Play y producto de suscripción (con prueba gratis opcional).
+### 13.5 Requisitos para publicar la suscripción (antes del cierre de v1)
+- Cuenta de desarrollador de Google Play con **perfil de comerciante**, y la suscripción con dos planes base (mensual $40, anual $300) y oferta de 7 días gratis en ambos. Activar periodo de gracia y cuenta en espera.
+- Proyecto en RevenueCat (entitlement "vip", oferta con los dos planes) conectado a Play con una cuenta de servicio.
 - `react-native-purchases` (RevenueCat), que funciona en Expo con *development build*, no en Expo Go.
-- **Eliminar cuenta y datos desde dentro de la app** (Google lo exige para apps con cuentas).
+- Subir la app a un canal de prueba y agregar **testers de licencia** para probar compras.
+- **Acceso a la app** para el revisor (ver §13.0) y formulario de **seguridad de datos** (datos de compra que maneja RevenueCat).
+- Cuentas personales nuevas: Google pide una prueba cerrada con testers por un periodo antes de producción (verificar números al publicar).
+- **Eliminar cuenta y datos desde dentro de la app**: solo si algún día hay cuentas (v2).
 - Pruebas claras: pagar → desinstalar → reinstalar → restaurar; cancelar; vencimiento; cobro fallido.
 - Aviso de privacidad (LFPDPPP en México) al guardar datos en la nube.
 - Si más adelante se publica en iOS, RevenueCat unifica ambas tiendas bajo la misma cuenta.
@@ -1274,6 +1302,9 @@ Vacío, cargando (skeleton), error con "Reintentar", sin conexión (solo v2), co
 | Foto del producto + Compartir (V11, tabla `recipe_images`) | 10–14 |
 | Duplicar receta | ~2 |
 | Plan de compras con una o varias recetas (V12, D52) | 8–10 |
+| Usar tu propio precio (D54) | 4–5 |
+| Recordatorio de respaldo (D56) | 2–3 |
+| Actualizar precios rápido (D55) | 4–6 |
 | *Fuera por ahora (D53):* categorías y favoritos 5–10 · sub-recetas 12–18 (§20) | — |
 
 ### v2 — Nube y VIP (~76–106 h, mucho después)
@@ -1426,7 +1457,6 @@ El dolor es real (no saber cuánto cobrar) pero la mayoría cobra suscripción o
 - **Categorías y favoritos** (D37, D53): solo si las recetas pasan de unas 20 y el buscador ya no alcanza.
 
 ### Ideas sin decidir (no están en el alcance)
-- Alerta de **precio mínimo** ("estás vendiendo por debajo de tu costo").
 - Campo opcional de **precio de mercado** para comparar.
 - **Descuentos y mayoreo** (precio por cantidad).
 - **Recordatorio mensual** para actualizar precios de ingredientes (notificación local).

@@ -1,25 +1,55 @@
 # Estado del proyecto
 
-> Qué está hecho y qué falta. El plan completo y las decisiones (D1–D53) están en [ROADMAP.md](ROADMAP.md).
+> Qué está hecho y qué falta. El plan completo y las decisiones (D1–D61) están en [ROADMAP.md](ROADMAP.md).
 > Leyenda: ✅ hecho · 🔲 pendiente · ❓ decisión pendiente · 📝 falta escribir su plan
 
 **Última revisión:** 2026-10-24
 
 | Versión | Estado |
 |---|---|
-| **v1** — app local, sin cuenta | En desarrollo: pantallas, motor, SQLite y respaldo listos. Faltan onboarding y el cierre |
-| **v1.x** — mejoras sin servidor | Foto + Compartir, Duplicar receta y Plan de compras hechos; falta probarlos en el teléfono (D53) |
+| **v1** — app local, sin cuenta | En desarrollo: pantallas, motor, SQLite y respaldo listos. Faltan la suscripción VIP y el cierre |
+| **v1.x** — mejoras sin servidor | Todo lo planeado está hecho (Foto + Compartir, Duplicar, Plan de compras, Tu precio, Recordatorio de respaldo, Actualizar precios); falta probarlo en el teléfono |
 | **v2** — nube y suscripción | En duda: por ahora no se considera |
 
 ---
 
 ## v1 — Pendiente
 
-### A. Funciones
+### A. Suscripción VIP (D58–D61, antes del cierre)
 
-| | Función | Qué falta |
+Diseño en ROADMAP §13.0, §13.2, §13.4 y §13.5. Onboarding descartado (D57).
+
+**Qué es VIP:** recetas ilimitadas (gratis hasta 10, candado suave), Lista del súper, Actualizar precios rápido y plantillas Vitrina y Etiqueta (Fiesta es gratis). $40 MXN/mes o $300/año, 7 días gratis en ambos. El estado VIP **no** va en SQLite (viaja en el respaldo).
+
+#### A1. Lo que haces tú (fuera del código)
+| | Tarea | Nota |
 |---|---|---|
-| 🔲 | **Onboarding (V1)** | No existe. Pocas pantallas; explicar que la ganancia paga el trabajo (D24). Guardar "ya lo vio" |
+| ❓ | **Elegir el ID del paquete** | Hoy `com.anonymous.calculadoraprecios`. No se puede cambiar después de la primera subida a Play. Ej. `com.luissosa.calculadoraprecios`. El nombre comercial puede esperar |
+| 🔲 | Cuenta de RevenueCat + proyecto | Nombres provisionales, se cambian después. Entitlement `vip`. **Agregar la app solo cuando esté el ID del paquete**; las credenciales de Google y los productos van después |
+| 🔲 | Perfil de pagos (comerciante) en Play Console | Sin costo. Datos reales: el país (México) no se cambia. Cuenta bancaria en México. Revisar IVA y régimen con un contador |
+| 🔲 | Suscripción en Play Console | Planes base mensual $40 y anual $300, oferta de 7 días gratis en ambos; activar periodo de gracia y cuenta en espera. Requiere la app subida a un canal de prueba |
+| 🔲 | Conectar Play ↔ RevenueCat | Cuenta de servicio de Google Cloud (JSON) en RevenueCat; importar productos a la oferta |
+
+#### A2. Código (en este orden; lo que no depende de RevenueCat va primero)
+| | Paso | Nota |
+|---|---|---|
+| 🔲 | 1. ID del paquete en `app.json` | Nuevo dev build; se instala como otra app (base vacía) |
+| 🔲 | 2. Límite de 10 recetas en BACK | `saveRecipe` y `duplicateRecipe` rechazan con 10 o más si no es VIP; importar respaldos sí se permite. `createLocalApi(repos, { esVip })`. Pruebas con `esVip` simulado. En la pantalla: mensaje "Llegaste a 10 recetas…" con botón a VIP |
+| 🔲 | 3. `useVip()` con modo desarrollo | `src/features/suscripcion/`. Interruptor VIP/gratis en Ajustes → Desarrollo (`__DEV__`) para probar candados sin comprar |
+| 🔲 | 4. Candados en la UI | 🛒 y 🏷️ abren la pantalla VIP si no hay suscripción; Compartir: Vitrina y Etiqueta con candado y, sin VIP, la ficha abre en Fiesta (hoy el valor por defecto es Vitrina) |
+| 🔲 | 5. Pantalla VIP (`src/app/vip.tsx`) | Beneficios, precios que da Play, "Probar 7 días gratis", "Restaurar compras", texto de renovación automática y cómo cancelar |
+| 🔲 | 6. Ajustes → "Tu suscripción" | Estado, "Administrar" (abre Play), **ID para soporte** copiable (para regalar VIP con "Grant" en RevenueCat, ej. a tu novia) |
+| 🔲 | 7. RevenueCat real | `npx expo install react-native-purchases`, clave pública de Android en config, iniciar en el layout raíz, escuchar cambios de suscripción. Nuevo dev build |
+| 🔲 | 8. Probar compras | Canal de prueba + testers de licencia: comprar, cancelar, vencer, restaurar en otro teléfono, sin internet |
+
+#### A3. Publicación
+| | Tarea | Nota |
+|---|---|---|
+| 🔲 | "Acceso a la app" para el revisor | En inglés: qué es gratis y qué es VIP, y cómo llegar. Acceso VIP con un código promocional de Play o la prueba gratis (confirmar). Nada de códigos secretos en la app |
+| 🔲 | Seguridad de datos | Declarar los datos de compra que maneja RevenueCat |
+| 🔲 | Prueba cerrada | Cuentas personales nuevas: testers por un periodo antes de producción (verificar números) |
+
+**Estimación del código:** 10–14 h.
 
 ### B. Calidad y técnico
 
@@ -45,7 +75,10 @@ Alcance decidido el 2026-10-24 (D53). Los planes están en el ROADMAP §5.1.
 | | Función | Horas | Nota |
 |---|---|---|---|
 | ✅ | **Duplicar receta** | ~2 | Hecho (2026-10-24), falta probar en el teléfono. Ver "Terminado" |
-| ✅ | **Plan de compras** (V12, D52, VIP) | 8–10 | Hecho (2026-10-24), falta probar en el teléfono. Sin candado VIP hasta decidir el cobro. Ver "Terminado" |
+| ✅ | **Plan de compras** (V12, D52, VIP) | 8–10 | Hecho (2026-10-24), falta probar en el teléfono. El candado VIP va en A. Ver "Terminado" |
+| ✅ | **Usar tu propio precio** (D54) | 4–5 | Hecho (2026-10-24), falta probar en el teléfono. Ver "Terminado" |
+| ✅ | **Recordatorio de respaldo** (D56) | 2–3 | Hecho (2026-10-24), falta probar en el teléfono. Ver "Terminado" |
+| ✅ | **Actualizar precios rápido** (D55, VIP) | 4–6 | Hecho (2026-10-24), falta probar en el teléfono. El candado VIP va en A. Ver "Terminado" |
 
 **Fuera por ahora:** categorías, favoritos y sub-recetas (estas últimas en ROADMAP §20, "Posibles mejoras futuras").
 
@@ -72,6 +105,7 @@ Alcance decidido el 2026-10-24 (D53). Los planes están en el ROADMAP §5.1.
 - ✅ Sin historial de precios: tablas `ingredient_price_history` y `recipe_price_snapshots` quitadas con la migración `0005_sin_historial` (D51, 2026-10-24)
 - ✅ Aviso "precio cambió" en recetas cuando cambia un ingrediente (D46)
 - ✅ Ingredientes sugeridos sin precio y datos de ejemplo de desarrollo (D48)
+- ✅ Los ejemplos se cargan con la misma API que las pantallas (precio obligatorio, unidades permitidas, piezas por kilo solo de sugeridos) e incluyen casos para probar "precio cambió" y "Pierdes dinero". Una prueba revisa ejemplos y sugeridos (2026-10-24)
 
 ### Pantallas
 - ✅ **Recetas (V2):** lista, buscador, avisos "Falta precio" y "precio cambió"
@@ -105,11 +139,29 @@ Alcance decidido el 2026-10-24 (D53). Los planes están en el ROADMAP §5.1.
 
 ### v1.x — Plan de compras (V12, D52, 2026-10-24; falta probar en el teléfono)
 - ✅ Ícono 🛒 en el encabezado de Recetas (solo en esa pestaña; `HeaderIconButton` en `src/ui`)
-- ✅ Pantalla `plan-compras`: recetas elegidas con contador "Veces" (1–99) y ✕; "Agregar receta" abre un selector con buscador ("Ya agregada"). No se guarda
-- ✅ "Qué comprar" por ingrediente: necesitas, comprar (paquetes × presentación), sobran y costo; total "A comprar" y aviso si falta algún precio
+- ✅ Pantalla `plan-compras` (título "Lista del súper"): "¿Qué vas a preparar?" con contador "¿Cuántos?" (veces, 1–99) y ✕; "Agregar receta" abre un selector con buscador ("Ya agregada"). No se guarda
+- ✅ "Qué comprar" por ingrediente: "Comprar 2 paquetes de 225 g", "Necesitas 450 g · No sobra" y costo; "Total de compra" y aviso si falta algún precio
 - ✅ Motor `core/compras.ts`: suma cada ingrediente entre recetas antes de redondear a paquetes; huevo por pieza sale "8 pza (≈500 g)"; desde 1000 g pasa a kg
 - ✅ "Compartir lista" como texto con `Share` de React Native
 - ✅ `api.getPurchasePlan` valida veces y recetas; la caché cuelga de "pricing", así que cambiar un precio la refresca
+
+### v1.x — Usar tu propio precio (D54, 2026-10-24; falta probar en el teléfono)
+- ✅ Switch en Resultado, debajo de Compartir. Encendido: campo "Tu precio" (por pieza si aplica); se ocultan ganancia y redondeo
+- ✅ El precio grande es el tuyo ("Sugerido: $X" debajo); el desglose muestra tu ganancia o "⚠ Pierdes $X" en rojo
+- ✅ Columna `recipes.precio_propio_centavos` (migración `0006_precio_propio`); se guarda con "Guardar cambios" y se copia al duplicar
+- ✅ Se usa en Recetas (precio en rojo y "Pierdes dinero con tu precio") y en la ficha de Compartir
+- ✅ Resultado usa `KeyboardAwareScrollView`: el campo sube sobre el teclado
+
+### v1.x — Recordatorio de respaldo (D56, 2026-10-24; falta probar en el teléfono)
+- ✅ Ajustes → Mis datos: "Último respaldo: hace N días" o "Aún no haces un respaldo"
+- ✅ Aviso en Recetas "Respalda tus recetas" [Respaldar] [Ahora no] solo si hubo cambios después del último respaldo y pasaron 30 días (desde el respaldo o desde el primer dato); "Ahora no" lo esconde 7 días
+- ✅ Exportar (guardar o compartir) e importar cuentan como respaldo
+- ✅ Regla en `core/recordatorio.ts`; fechas en `settings` (migración `0007_recordatorio_respaldo`); cambios = recetas, ingredientes y fotos (`repos/actividad.ts`)
+
+### v1.x — Actualizar precios rápido (D55, 2026-10-24; falta probar en el teléfono)
+- ✅ Ícono 🏷️ en el encabezado de Ingredientes → pantalla `precios`: buscador y cada ingrediente con su precio editable (nombre, presentación)
+- ✅ Botón "Guardar N cambios" pegado arriba del teclado (`KeyboardStickyView`); "¿Descartar cambios?" al salir sin guardar
+- ✅ `api.updateIngredientPrices`: una transacción; ignora los que no cambiaron ("45" = "45.00"); marca "precio cambió" en las recetas afectadas y avisa cuántas
 
 ### Respaldo
 - ✅ Exportar el archivo de datos (compartir o guardar)
@@ -121,4 +173,4 @@ Alcance decidido el 2026-10-24 (D53). Los planes están en el ROADMAP §5.1.
 - ✅ Prettier con ESLint (guía de Expo): comillas dobles, 120 columnas; `npm run format`. Ignora `drizzle/`, `patches/` y los `.md`
 
 ### Pruebas
-- ✅ 95 pruebas con Vitest, todas pasan (2026-10-24): motor, repositorios y servicios (estos dos sobre SQLite real en memoria)
+- ✅ 123 pruebas con Vitest, todas pasan (2026-10-24): motor, repositorios y servicios (estos dos sobre SQLite real en memoria)
