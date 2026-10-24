@@ -1,17 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
+import { Image } from "expo-image";
+import { router } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -33,10 +27,9 @@ import {
   type CopiaRevisada,
 } from "@/db/respaldo";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
-import { IconChevron } from "@/ui/icons";
+import { IconAddPhoto, IconChevron } from "@/ui/icons";
 import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
-import { TextField } from "@/ui/text-field";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
@@ -94,34 +87,7 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
       contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
       keyboardShouldPersistTaps="handled">
       <Seccion titulo="Mi negocio" />
-      <Controller
-        control={control}
-        name="nombreNegocio"
-        render={({ field, fieldState }) => (
-          <TextField
-            label="Nombre del negocio"
-            placeholder="Ej. Pastelería Luna"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-          />
-        )}
-      />
-      <Controller
-        control={control}
-        name="contacto"
-        render={({ field, fieldState }) => (
-          <TextField
-            label="Contacto (opcional)"
-            placeholder="Ej. 55 1234 5678"
-            value={field.value}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            error={fieldState.error?.message}
-          />
-        )}
-      />
+      <TarjetaNegocio />
 
       <Seccion titulo="Para tus recetas nuevas" />
       <Text style={styles.label}>Ganancia</Text>
@@ -203,6 +169,40 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
       <Seccion titulo="Acerca de" />
       <Text style={styles.version}>Versión {Constants.expoConfig?.version ?? "—"}</Text>
     </KeyboardAwareScrollView>
+  );
+}
+
+// Fila que lleva a "Mi negocio": logo, nombre y cuántos datos faltan.
+function TarjetaNegocio() {
+  const { data: negocio } = useQuery({ queryKey: queryKeys.business, queryFn: () => api.getBusiness() });
+  const { data: logo } = useQuery({ queryKey: queryKeys.logo, queryFn: () => api.getLogo() });
+  if (!negocio) return <View style={styles.card} />;
+
+  const faltan = Object.values(negocio).filter((v) => !v.trim()).length + (logo ? 0 : 1);
+  return (
+    <Pressable
+      onPress={() => router.push("/negocio")}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.card, styles.row, pressed && styles.pressed]}>
+      <View style={styles.negocio}>
+        {logo ? (
+          <Image source={{ uri: logo.uri }} style={styles.negocioLogo} contentFit="cover" />
+        ) : (
+          <View style={[styles.negocioLogo, styles.negocioSinLogo]}>
+            <IconAddPhoto size={fontSize.label} />
+          </View>
+        )}
+        <View style={styles.negocioTextos}>
+          <Text style={styles.rowText} numberOfLines={1}>
+            {negocio.nombreNegocio || "Personaliza tu negocio"}
+          </Text>
+          <Text style={styles.negocioHint}>
+            {faltan === 0 ? "Sale en las fichas que compartes" : `Faltan ${faltan} ${faltan === 1 ? "dato" : "datos"}`}
+          </Text>
+        </View>
+      </View>
+      <IconChevron />
+    </Pressable>
   );
 }
 
@@ -416,5 +416,16 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   rowText: { fontSize: fontSize.body, color: colors.textPrimary },
   divider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
+  negocio: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md },
+  negocioLogo: { width: 40, height: 40, borderRadius: 20 },
+  negocioSinLogo: {
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  negocioTextos: { flex: 1 },
+  negocioHint: { fontSize: fontSize.caption, color: colors.textSecondary },
   version: { fontSize: fontSize.body, color: colors.textSecondary, marginTop: spacing.sm },
 });

@@ -6,15 +6,15 @@ import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, queryKeys } from "@/api";
-import type { UpdatePrice } from "@/contract/ingredients";
-import { UpdatePriceForm } from "@/features/ingredients/update-price-form";
+import type { UpdateIngredient } from "@/contract/ingredients";
+import { EditIngredientForm } from "@/features/ingredients/edit-ingredient-form";
 import { EmptyState } from "@/ui/empty-state";
 import { PrimaryButton } from "@/ui/primary-button";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 import { WarningCard } from "@/ui/warning-card";
 
-// Detalle de ingrediente (V7): datos, en qué recetas se usa, actualizar precio y eliminar.
+// Detalle de ingrediente (V7): datos, en qué recetas se usa, editar y eliminar.
 export default function IngredienteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -26,7 +26,7 @@ export default function IngredienteScreen() {
     queryFn: () => api.getIngredient(id),
   });
 
-  // Un precio nuevo cambia el catálogo, la lista de recetas y el precio de cada receta.
+  // Nombre y precio se ven en el catálogo, la lista de recetas y el precio de cada receta.
   const refrescarTodo = () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.ingredients });
     queryClient.invalidateQueries({ queryKey: queryKeys.recipes });
@@ -34,11 +34,11 @@ export default function IngredienteScreen() {
   };
 
   const actualizar = useMutation({
-    mutationFn: (data: UpdatePrice) => api.updateIngredientPrice(id, data),
+    mutationFn: (data: UpdateIngredient) => api.updateIngredient(id, data),
     onSuccess: () => {
       refrescarTodo();
       setEditando(false);
-      Toast.show("Precio actualizado");
+      Toast.show("Cambios guardados");
     },
     onError: (error) => Toast.show(error.message, "error"),
   });
@@ -63,18 +63,14 @@ export default function IngredienteScreen() {
     );
   }
 
-  // Avisar cuántas recetas cambian antes de guardar el precio nuevo.
-  const confirmarPrecio = (data: UpdatePrice) => {
+  // Si cambia el precio, avisar cuántas recetas cambian antes de guardar.
+  const confirmarCambios = (data: UpdateIngredient, cambioPrecio: boolean) => {
     const n = ing.usadoEn.length;
-    if (n === 0) return actualizar.mutate(data);
-    Alert.alert(
-      "¿Actualizar precio?",
-      `Esto cambiará el costo de ${n} ${n === 1 ? "receta" : "recetas"}.`,
-      [
-        { text: "Cancelar", style: "cancel" },
-        { text: "Guardar", onPress: () => actualizar.mutate(data) },
-      ],
-    );
+    if (n === 0 || !cambioPrecio) return actualizar.mutate(data);
+    Alert.alert("¿Guardar cambios?", `Esto cambiará el costo de ${n} ${n === 1 ? "receta" : "recetas"}.`, [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Guardar", onPress: () => actualizar.mutate(data) },
+    ]);
   };
 
   const confirmarEliminar = () => {
@@ -113,15 +109,15 @@ export default function IngredienteScreen() {
         </View>
 
         {editando ? (
-          <UpdatePriceForm
+          <EditIngredientForm
             ingrediente={ing}
             guardando={actualizar.isPending}
             onCancel={() => setEditando(false)}
-            onSave={confirmarPrecio}
+            onSave={confirmarCambios}
           />
         ) : (
           <PrimaryButton
-            label={ing.precioPaquete ? "Actualizar precio" : "Agregar precio"}
+            label={ing.precioPaquete ? "Editar" : "Agregar precio"}
             onPress={() => setEditando(true)}
             style={styles.button}
           />

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { limpiarNombre, normalizarNombre, similitud, UMBRAL_PARECIDO } from "../../src/core/nombres";
+import { limpiarNombre, nombreDeCopia, normalizarNombre, similitud, UMBRAL_PARECIDO } from "../../src/core/nombres";
 
 describe("limpiarNombre", () => {
   test("quita espacios de más y respeta mayúsculas y acentos", () => {
@@ -36,5 +36,18 @@ describe("similitud", () => {
   test("ingredientes distintos no se marcan como parecidos", () => {
     expect(similitud("Avena", "Harina de trigo")).toBeLessThan(UMBRAL_PARECIDO);
     expect(similitud("Harina de arroz", "Harina de trigo")).toBeLessThan(UMBRAL_PARECIDO);
+  });
+});
+
+describe("nombreDeCopia", () => {
+  test("la primera copia lleva (copia); las siguientes, un número", () => {
+    expect(nombreDeCopia("Pastel", ["Pastel"])).toBe("Pastel (copia)");
+    expect(nombreDeCopia("Pastel", ["Pastel", "Pastel (copia)"])).toBe("Pastel (copia 2)");
+    expect(nombreDeCopia("Pastel", ["Pastel", "pastel (COPIA)", "Pastel (copia 2)"])).toBe("Pastel (copia 3)");
+  });
+
+  test("copiar una copia no apila sufijos", () => {
+    expect(nombreDeCopia("Pastel (copia)", ["Pastel", "Pastel (copia)"])).toBe("Pastel (copia 2)");
+    expect(nombreDeCopia("Pastel (copia 2)", ["Pastel (copia 2)"])).toBe("Pastel (copia)");
   });
 });

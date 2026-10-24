@@ -30,7 +30,7 @@ const A_BASE: Record<UnidadCodigo, number> = {
 
 // Lleva la cantidad de la línea a la unidad base de cómo se compró el ingrediente.
 //   250 g de harina (kg) → 250 g · 1 taza de leche (L) → 240 ml · 4 pza de huevo (kg, 16/kg) → 250 g
-function cantidadEnBaseDeCompra(linea: LineaCosteo, ing: IngredienteCosteo): Big {
+export function cantidadEnBaseDeCompra(linea: LineaCosteo, ing: IngredienteCosteo): Big {
   const tipoLinea = TIPO_UNIDAD[linea.unidad];
   const tipoCompra = TIPO_UNIDAD[ing.unidadCompra];
   if (tipoLinea === tipoCompra) {
@@ -42,22 +42,22 @@ function cantidadEnBaseDeCompra(linea: LineaCosteo, ing: IngredienteCosteo): Big
   throw new RangeError(`La unidad «${linea.unidad}» no es compatible con «${ing.unidadCompra}»`);
 }
 
+// Tamaño del paquete en la unidad base: 1 kg → 1000 g · 1 L → 1000 ml · 30 pza → 30.
+export const presentacionEnBase = (ing: IngredienteCosteo): Big =>
+  ing.presentacionCantidad.times(A_BASE[ing.unidadCompra]);
+
 // Costo de una línea, o null si al ingrediente le falta el precio.
 // Normal: proporcional a lo usado. Paquete completo: los paquetes que se abren.
 export function costoLinea(linea: LineaCosteo, ing: IngredienteCosteo): Big | null {
   if (ing.precio === null) return null;
-  const usado = cantidadEnBaseDeCompra(linea, ing);
-  const presentacion = ing.presentacionCantidad.times(A_BASE[ing.unidadCompra]);
-  const paquetes = usado.div(presentacion);
-  return linea.paqueteCompleto
-    ? paquetes.round(0, Big.roundUp).times(ing.precio)
-    : paquetes.times(ing.precio);
+  const paquetes = cantidadEnBaseDeCompra(linea, ing).div(presentacionEnBase(ing));
+  return linea.paqueteCompleto ? paquetes.round(0, Big.roundUp).times(ing.precio) : paquetes.times(ing.precio);
 }
 
 // Costo por unidad base (g, ml o pza) de un ingrediente, para mostrar "$0.022/g".
 export function costoPorUnidadBase(ing: IngredienteCosteo): Big | null {
   if (ing.precio === null) return null;
-  return ing.precio.div(ing.presentacionCantidad.times(A_BASE[ing.unidadCompra]));
+  return ing.precio.div(presentacionEnBase(ing));
 }
 
 export interface EntradaReceta {

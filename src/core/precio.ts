@@ -3,10 +3,6 @@
 import { Big } from "./decimal";
 import { redondearPorTramos } from "./redondeo";
 
-// Versión de las fórmulas de costeo y precio. Súbela si cambia el resultado
-// para los mismos datos; se guarda en las fotos del precio (ROADMAP §13).
-export const ENGINE_VERSION = "1";
-
 export interface EntradaPrecio {
   costoTotal: Big; // costo del lote completo (ingredientes + gastos fijos + empaques)
   piezas: number; // 1 si se vende entero
@@ -22,12 +18,7 @@ export interface ResultadoPrecio {
   redondeado: boolean; // el redondeo movió el precio
 }
 
-export function calcularPrecioVenta({
-  costoTotal,
-  piezas,
-  gananciaPct,
-  redondear,
-}: EntradaPrecio): ResultadoPrecio {
+export function calcularPrecioVenta({ costoTotal, piezas, gananciaPct, redondear }: EntradaPrecio): ResultadoPrecio {
   if (!Number.isInteger(piezas) || piezas < 1) {
     throw new RangeError("Las piezas deben ser un entero mayor o igual a 1");
   }

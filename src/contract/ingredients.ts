@@ -1,7 +1,7 @@
 // Forma de los datos de ingredientes que reciben y mandan las pantallas.
 import { z } from "zod";
 
-import { optionalMoney, positiveDecimal, requiredMoney } from "./common";
+import { positiveDecimal, requiredMoney } from "./common";
 import type { Money } from "./recipes";
 
 // Unidades que se pueden usar en una línea de receta.
@@ -52,22 +52,24 @@ export interface IngredientListItem {
 
 // Detalle de un ingrediente (V7) — respuesta de api.getIngredient(id).
 export interface IngredientDetail extends IngredientListItem {
-  presentacionCantidad: string; // para precargar "Actualizar precio"
+  presentacionCantidad: string; // para precargar "Editar"
   unidadCompra: UnidadCompra;
-  unidadesCompraPermitidas: UnidadCompra[]; // al actualizar, solo del mismo tipo (no romper recetas)
+  unidadesCompraPermitidas: UnidadCompra[]; // al editar, solo del mismo tipo (no romper recetas)
   precio: string | null; // pesos, para precargar el formulario
   notaPieza: string | null; // ej. "≈16 piezas por kilo · $3.00 por pieza (estimado)"
   usadoEn: { id: string; nombre: string }[];
 }
 
-// Actualizar precio (V7) — entrada de api.updateIngredientPrice(id, datos).
-export const updatePriceSchema = z.object({
+// Editar ingrediente (V7) — entrada de api.updateIngredient(id, datos).
+// Las piezas por kilo y el tipo de unidad no se editan.
+export const updateIngredientSchema = z.object({
+  nombre: z.string().trim().min(1, "Escribe el nombre del ingrediente"),
   presentacionCantidad: positiveDecimal("Escribe cuánto trae"),
   presentacionUnidad: z.enum(UNIDADES_COMPRA),
   precio: requiredMoney("Escribe el precio del paquete"),
 });
 
-export type UpdatePrice = z.infer<typeof updatePriceSchema>;
+export type UpdateIngredient = z.infer<typeof updateIngredientSchema>;
 
 // Un ingrediente sugerido (semilla, sin precio) — api.listSuggestedIngredients().
 export interface SuggestedIngredient {
@@ -84,12 +86,12 @@ export interface IngredientMatch {
 }
 
 // Ingrediente nuevo creado desde la receta (D22) — entrada de api.saveIngredient().
-// Solo lo indispensable: nombre, presentación y precio (que puede quedar pendiente).
+// Solo lo indispensable: nombre, presentación y precio (obligatorio, P19).
 export const newIngredientSchema = z.object({
   nombre: z.string().trim().min(1, "Escribe el nombre del ingrediente"),
   presentacionCantidad: positiveDecimal("Escribe cuánto trae"),
   presentacionUnidad: z.enum(UNIDADES_COMPRA),
-  precio: optionalMoney, // pesos; "" = falta precio
+  precio: requiredMoney("Escribe el precio del paquete"), // pesos
   // Solo llega si se tomó de un sugerido (ej. huevo ≈ 16); no se captura a mano.
   piezasPorKg: z.number().positive().nullable(),
 });

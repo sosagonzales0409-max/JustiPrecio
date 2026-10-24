@@ -70,8 +70,7 @@ export function NewIngredientForm({ sugeridos, guardando, onUsarExistente, onSav
     queryFn: () => api.findIngredientMatch(nombre),
   });
   const exacto = existente?.exacto ?? null;
-  const parecido =
-    existente?.parecido && existente.parecido.id !== parecidoDescartado ? existente.parecido : null;
+  const parecido = existente?.parecido && existente.parecido.id !== parecidoDescartado ? existente.parecido : null;
 
   // Toma unidad de compra y piezas por kilo del sugerido (no toca el nombre).
   const aplicarDatos = (s: SuggestedIngredient) => {
@@ -106,16 +105,11 @@ export function NewIngredientForm({ sugeridos, guardando, onUsarExistente, onSav
       setError("nombre", { message: "Ya tienes este ingrediente: toca «Usar ese»" });
       return;
     }
-    if (data.precio === "") {
-      setError("precio", { message: "Escribe el precio del paquete" });
-      return;
-    }
     onSave(data, aplicado?.unidadHabitual);
   });
 
   // Las piezas por kilo solo aplican a lo comprado por peso.
-  const usaPiezasPorKg =
-    !!aplicado?.piezasPorKg && (unidadCompra === "g" || unidadCompra === "kg");
+  const usaPiezasPorKg = !!aplicado?.piezasPorKg && (unidadCompra === "g" || unidadCompra === "kg");
 
   return (
     <View>
@@ -126,12 +120,7 @@ export function NewIngredientForm({ sugeridos, guardando, onUsarExistente, onSav
         contentContainerStyle={styles.suggested}
         keyboardShouldPersistTaps="handled">
         {sugeridos.map((s) => (
-          <Chip
-            key={s.nombre}
-            label={s.nombre}
-            selected={aplicado === s}
-            onPress={() => usarSugerido(s)}
-          />
+          <Chip key={s.nombre} label={s.nombre} selected={aplicado === s} onPress={() => usarSugerido(s)} />
         ))}
       </ScrollView>
 
@@ -205,12 +194,7 @@ export function NewIngredientForm({ sugeridos, guardando, onUsarExistente, onSav
         render={({ field }) => (
           <View style={styles.units}>
             {UNIDADES_COMPRA.map((u) => (
-              <Chip
-                key={u}
-                label={UNIDAD_LABEL[u]}
-                selected={field.value === u}
-                onPress={() => field.onChange(u)}
-              />
+              <Chip key={u} label={UNIDAD_LABEL[u]} selected={field.value === u} onPress={() => field.onChange(u)} />
             ))}
           </View>
         )}

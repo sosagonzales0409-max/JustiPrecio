@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test } from "vitest";
 
 import { createRepos, type Repos } from "../../src/db/repos";
 import type { Db } from "../../src/db/repos/tipos";
-import { ingredientPriceHistory, recipePriceSnapshots } from "../../src/db/schema";
 import { dbDePrueba } from "./db-de-prueba";
 
 let db: Db;
@@ -59,17 +58,22 @@ describe("ingredientes", () => {
     expect(repos.ingredientes.obtener(azucar().id)?.precio).toBeNull();
   });
 
-  test("cada precio queda en el historial", () => {
+  test("sin cambio de precio solo guarda los datos", () => {
     const { id } = harina();
-    repos.ingredientes.actualizarPrecio(id, { presentacionCantidad: "1", unidadCompra: "kg", precio: "38" });
-    expect(db.select().from(ingredientPriceHistory).all().map((f) => f.precioCompraCentavos)).toEqual([3250, 3800]);
+    nuevaReceta([id]);
+    const marcadas = repos.ingredientes.actualizar(
+      id,
+      { nombre: "Harina de trigo", presentacionCantidad: "1", unidadCompra: "kg", precio: "32.50" },
+      false,
+    );
+    expect(marcadas).toBe(0);
+    expect(repos.ingredientes.obtener(id)?.nombre).toBe("Harina de trigo");
   });
 
-  test("al borrarlo se va con su historial", () => {
+  test("se borra si ninguna receta lo usa", () => {
     const { id } = harina();
     repos.ingredientes.borrar(id);
     expect(repos.ingredientes.listar()).toHaveLength(0);
-    expect(db.select().from(ingredientPriceHistory).all()).toHaveLength(0);
   });
 
   test("la base no deja borrar uno que una receta usa", () => {
@@ -112,10 +116,26 @@ describe("recetas", () => {
     expect(repos.recetas.obtener(id)).toMatchObject({ gananciaPct: 150, redondear: false });
   });
 
-  test("guarda fotos del precio", () => {
+  test("al borrarla se van sus líneas; el ingrediente se queda", () => {
+    const h = harina();
+    const { id } = nuevaReceta([h.id]);
+
+    repos.recetas.borrar(id);
+    expect(repos.recetas.listar()).toHaveLength(0);
+    expect(repos.recetas.queUsan(h.id)).toHaveLength(0);
+    expect(repos.ingredientes.obtener(h.id)).not.toBeNull();
+  });
+});
+
+describe("fotos del producto", () => {
+  test("una por receta: guardar otra la reemplaza, y se va con la receta", () => {
     const { id } = nuevaReceta([harina().id]);
-    repos.recetas.guardarFoto({ recetaId: id, costoTotal: "23.63", precioSugerido: "50.00", parametros: { gananciaPct: 100 }, engineVersion: "1" });
-    expect(db.select().from(recipePriceSnapshots).get()).toMatchObject({ costoTotalCentavos: 2363, precioSugeridoCentavos: 5000 });
+    repos.imagenes.guardar({ recetaId: id, base64: "AAA", ancho: 4, alto: 3 });
+    repos.imagenes.guardar({ recetaId: id, base64: "BBB", ancho: 8, alto: 6 });
+    expect(repos.imagenes.obtener(id)).toEqual({ recetaId: id, base64: "BBB", ancho: 8, alto: 6 });
+
+    repos.recetas.borrar(id);
+    expect(repos.imagenes.obtener(id)).toBeNull();
   });
 });
 
@@ -150,7 +170,11 @@ describe("aviso de precio cambiado", () => {
     const sinHarina = nuevaReceta([a.id]).id;
     expect(repos.recetas.obtener(conHarina)?.precioCambio).toBe(false);
 
-    const marcadas = repos.ingredientes.actualizarPrecio(h.id, { presentacionCantidad: "1", unidadCompra: "kg", precio: "38" });
+    const marcadas = repos.ingredientes.actualizar(
+      h.id,
+      { nombre: "Harina", presentacionCantidad: "1", unidadCompra: "kg", precio: "38" },
+      true,
+    );
     expect(marcadas).toBe(1);
     expect(repos.recetas.obtener(conHarina)?.precioCambio).toBe(true);
     expect(repos.recetas.obtener(sinHarina)?.precioCambio).toBe(false);
@@ -163,7 +187,7 @@ describe("aviso de precio cambiado", () => {
 describe("ajustes", () => {
   test("no existen hasta guardarlos; guardar dos veces actualiza la misma fila", () => {
     expect(repos.ajustes.obtener()).toBeNull();
-    const datos = { nombreNegocio: "Dulces Ana", contacto: "", gananciaPct: 120, gastosFijos: "", redondear: true };
+    const datos = { gananciaPct: 120, gastosFijos: "", redondear: true };
     repos.ajustes.guardar(datos);
     repos.ajustes.guardar({ ...datos, gastosFijos: "20" });
     expect(repos.ajustes.obtener()).toEqual({ ...datos, gastosFijos: "20.00" });

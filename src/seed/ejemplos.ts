@@ -4,7 +4,7 @@ import type { Unidad, UnidadCompra } from "@/contract/ingredients";
 import type { RecipeItem } from "@/contract/recipes";
 import { createRepos } from "@/db/repos";
 import type { Db, IngredienteNuevo, RecetaNueva } from "@/db/repos/tipos";
-import { ingredients, recipes, settings } from "@/db/schema";
+import { businessLogo, ingredients, recipes, settings } from "@/db/schema";
 
 // Cuántas recetas cargar. Más de las 5 de base se generan como variantes,
 // para ver listas y buscador con el máximo esperado (~50).
@@ -123,7 +123,7 @@ const RECETAS: RecetaBase[] = [
   ),
 ];
 
-// Borra recetas e ingredientes (con sus líneas, historial y fotos).
+// Borra recetas e ingredientes (con sus líneas y fotos).
 // Primero las recetas: sus líneas no dejan borrar ingredientes en uso.
 function borrarRecetasEIngredientes(db: Db) {
   db.delete(recipes).run();
@@ -134,6 +134,7 @@ function borrarRecetasEIngredientes(db: Db) {
 export function borrarTodo(db: Db) {
   borrarRecetasEIngredientes(db);
   db.delete(settings).run();
+  db.delete(businessLogo).run();
 }
 
 // Reemplaza recetas e ingredientes por los ejemplos. Ajustes no se tocan.
@@ -160,9 +161,9 @@ export function cargarEjemplos(db: Db) {
   }
 
   // Sube un insumo que solo usa el pastel, para ver el aviso "precio cambió" en Home.
-  repos.ingredientes.actualizarPrecio(ids.get("Chocolate semiamargo")!, {
-    presentacionCantidad: "1",
-    unidadCompra: "kg",
-    precio: "225",
-  });
+  repos.ingredientes.actualizar(
+    ids.get("Chocolate semiamargo")!,
+    { nombre: "Chocolate semiamargo", presentacionCantidad: "1", unidadCompra: "kg", precio: "225" },
+    true,
+  );
 }

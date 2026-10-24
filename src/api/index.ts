@@ -28,12 +28,19 @@ export const queryKeys = {
   recipe: (id: string) => ["recipes", "detail", id] as const,
   recipeCost: (items: unknown) => ["recipes", "cost-preview", items] as const,
   pricing: (id: string) => ["pricing", id] as const,
+  // Dentro de "pricing": si cambia un precio, la ficha también se vuelve a pedir.
+  shareCard: (id: string) => ["pricing", id, "share"] as const,
+  // Fuera de "recipes": la foto pesa y no cambia cuando cambia la lista.
+  recipeImage: (id: string) => ["recipe-image", id] as const,
   preview: (id: string, gananciaPct: number, redondear: boolean) =>
     ["pricing", id, "preview", gananciaPct, redondear] as const,
+  // Dentro de "pricing": si cambia un precio o una receta, el plan se vuelve a pedir.
+  purchasePlan: (recetas: unknown) => ["pricing", "purchase-plan", recetas] as const,
   ingredients: ["ingredients"] as const,
   ingredient: (id: string) => ["ingredients", "detail", id] as const,
   suggested: ["ingredients", "suggested"] as const,
-  ingredientMatch: (nombre: string) =>
-    ["ingredients", "match", nombre] as const,
+  ingredientMatch: (nombre: string) => ["ingredients", "match", nombre] as const,
   settings: ["settings"] as const,
+  business: ["business"] as const,
+  logo: ["business", "logo"] as const,
 };

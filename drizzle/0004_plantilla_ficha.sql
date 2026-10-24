@@ -1,0 +1,1 @@
+ALTER TABLE `settings` ADD `plantilla_ficha` text DEFAULT 'vitrina' NOT NULL;

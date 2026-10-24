@@ -24,7 +24,8 @@ export interface Ingrediente {
 
 export type IngredienteNuevo = Omit<Ingrediente, "id">;
 
-export interface CambioPrecio {
+export interface CambioIngrediente {
+  nombre: string;
   presentacionCantidad: string;
   unidadCompra: UnidadCompra;
   precio: string;
@@ -46,11 +47,14 @@ export type RecetaNueva = Omit<Receta, "id" | "precioCambio">;
 // Lo que cambia al editar: la ganancia y el redondeo se guardan aparte.
 export type CambioReceta = Omit<RecetaNueva, keyof PricingOptions>;
 
-// Foto del precio de una receta en un momento dado (historial).
-export interface FotoPrecio {
+// Imagen guardada: JPEG en base64 (sin "data:").
+export interface Imagen {
+  base64: string;
+  ancho: number;
+  alto: number;
+}
+
+// Foto del producto de una receta.
+export interface FotoReceta extends Imagen {
   recetaId: string;
-  costoTotal: string; // pesos
-  precioSugerido: string; // pesos, precio de todo el lote
-  parametros: Record<string, unknown>;
-  engineVersion: string;
 }

@@ -18,14 +18,7 @@ const PREFIJO = "Calculadora-respaldo-";
 const MIME = "application/x-sqlite3";
 
 // Tablas que viajan, padres antes que hijos (así se insertan; se borran al revés).
-const TABLAS = [
-  "settings",
-  "ingredients",
-  "ingredient_price_history",
-  "recipes",
-  "recipe_items",
-  "recipe_price_snapshots",
-] as const;
+const TABLAS = ["settings", "business_logo", "ingredients", "recipes", "recipe_items", "recipe_images"] as const;
 
 // Datos de antes de la última importación (para "Volver a tus datos"). Van en
 // documentos, no en caché: Android puede vaciar la caché si le falta espacio.
@@ -169,7 +162,8 @@ export async function revisarCopia(origen: File): Promise<CopiaRevisada> {
 
     const contar = (tabla: string) => copia.getFirstSync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${tabla}`)?.n ?? 0;
     const resumen = {
-      negocio: copia.getFirstSync<{ nombre_negocio: string }>("SELECT nombre_negocio FROM settings")?.nombre_negocio ?? "",
+      negocio:
+        copia.getFirstSync<{ nombre_negocio: string }>("SELECT nombre_negocio FROM settings")?.nombre_negocio ?? "",
       recetas: contar("recipes"),
       ingredientes: contar("ingredients"),
     };

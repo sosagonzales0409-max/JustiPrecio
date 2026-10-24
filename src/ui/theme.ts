@@ -10,22 +10,41 @@
 //   small (12)     -> badges chicos, texto de íconos inline
 
 export const colors = {
-  primary: '#0088ff',
-  success: '#2E9E5B',
-  danger: '#D9534F',
-  warning: '#FC9E3A',
-  warningBackground: '#FFF8ED', // fondo de tarjetas de aviso
-  background: '#F5F5F5',
-  card: '#FFFFFF',
-  border: '#EEEEEE',
-  chipInactive: '#E5E5E5',
-  tabActive: '#CDFEF9',
-  statusBar: 'green',
-  textPrimary: '#1A1A1A',
-  textSecondary: '#7A7C80',
-  textMuted: '#999999',
-  white: '#FFFFFF',
-  overlay: 'rgba(0, 0, 0, 0.5)',
+  primary: "#0088ff",
+  success: "#2E9E5B",
+  danger: "#D9534F",
+  warning: "#FC9E3A",
+  warningBackground: "#FFF8ED", // fondo de tarjetas de aviso
+  background: "#F5F5F5",
+  card: "#FFFFFF",
+  border: "#EEEEEE",
+  chipInactive: "#E5E5E5",
+  tabActive: "#CDFEF9",
+  statusBar: "green",
+  textPrimary: "#1A1A1A",
+  textSecondary: "#7A7C80",
+  textMuted: "#999999",
+  white: "#FFFFFF",
+  overlay: "rgba(0, 0, 0, 0.5)",
+  fondoCompartir: "#E3F1FF", // arriba del degradado de la pantalla Compartir
+  // Ficha "Vitrina": azul noche con el precio en azul de la app.
+  vitrinaFondo: "#14223A",
+  vitrinaSombra: "#0A1220", // oscurece la foto para leer el texto encima
+  vitrinaPrecio: "#0B6FD0",
+  vitrinaDetalle: "#44516A",
+  vitrinaTexto: "#DCE6F5",
+  vitrinaIcono: "#7FC0FF",
+  vitrinaIconoFondo: "rgba(255, 255, 255, 0.1)",
+  // Ficha "Fiesta": rosa mexicano con papel picado amarillo.
+  fiestaFondo: "#E4007C",
+  fiestaPicado: "#FFD23F",
+  fiestaTinta: "#3A1030",
+  fiestaChip: "rgba(255, 255, 255, 0.18)",
+  // Ficha "Etiqueta de panadería": papel kraft, tinta café y sello rojo.
+  etiquetaKraft: "#C99A62",
+  etiquetaTinta: "#2B1A0E",
+  etiquetaPapel: "#F3E3C7",
+  etiquetaSello: "#9E2B25",
 };
 
 export const spacing = {

@@ -1,16 +1,19 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { Text, View } from 'react-native';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useMigrations } from "drizzle-orm/expo-sqlite/migrator";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { Text, View } from "react-native";
+import { KeyboardProvider } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { db, guardarVersionEsquema, migraciones } from '@/db/client';
-import { limpiarTemporales } from '@/db/respaldo';
-import { colors, fontSize } from '@/ui/theme';
-import { ToastHost } from '@/ui/toast';
+import { db, guardarVersionEsquema, migraciones } from "@/db/client";
+import { limpiarTemporales } from "@/db/respaldo";
+import { colors, fontSize } from "@/ui/theme";
+import { ToastHost } from "@/ui/toast";
+
+// Pantalla amable si algo truena en cualquier ruta (Expo Router la usa sola).
+export { ErrorPantalla as ErrorBoundary } from "@/ui/error-boundary";
 
 // Caché de datos por pantalla (TanStack Query). Una sola para toda la app.
 const queryClient = new QueryClient();
@@ -32,8 +35,8 @@ export default function RootLayout() {
 
   if (error) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: colors.background }}>
-        <Text style={{ fontSize: fontSize.body, color: colors.textPrimary, textAlign: 'center' }}>
+      <View style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: colors.background }}>
+        <Text style={{ fontSize: fontSize.body, color: colors.textPrimary, textAlign: "center" }}>
           No se pudo abrir tus datos. Cierra y vuelve a abrir la app.
         </Text>
       </View>
@@ -52,17 +55,19 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.card },
-            headerTitleStyle: { fontSize: fontSize.heading, fontWeight: 'bold', color: colors.textPrimary },
+            headerTitleStyle: { fontSize: fontSize.heading, fontWeight: "bold", color: colors.textPrimary },
             headerTintColor: colors.primary,
             contentStyle: { backgroundColor: colors.background },
           }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="ajustes" options={{ title: 'Ajustes' }} />
+          <Stack.Screen name="ajustes" options={{ title: "Ajustes" }} />
+          <Stack.Screen name="negocio" options={{ title: "Mi negocio" }} />
+          <Stack.Screen name="plan-compras" options={{ title: "Lista del súper" }} />
         </Stack>
         <View
           pointerEvents="none"
           style={{
-            position: 'absolute',
+            position: "absolute",
             top: 0,
             left: 0,
             right: 0,

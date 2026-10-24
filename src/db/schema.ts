@@ -15,11 +15,16 @@ const fechas = {
   updatedAt: text("updated_at").notNull(),
 };
 
-// Fila única (id = 1) con los valores por defecto de las recetas nuevas.
+// Fila única (id = 1): datos del negocio (salen en la ficha de Compartir) y
+// valores por defecto de las recetas nuevas.
 export const settings = sqliteTable("settings", {
   id: integer("id").primaryKey(),
   nombreNegocio: text("nombre_negocio").notNull().default(""),
-  contacto: text("contacto").notNull().default(""),
+  contacto: text("contacto").notNull().default(""), // WhatsApp o teléfono
+  redesSociales: text("redes_sociales").notNull().default(""),
+  zonaEntrega: text("zona_entrega").notNull().default(""),
+  horario: text("horario").notNull().default(""),
+  plantillaFicha: text("plantilla_ficha").notNull().default("vitrina"), // diseño de la ficha de Compartir
   moneda: text("moneda").notNull().default("MXN"),
   gananciaDefaultPct: integer("ganancia_default_pct").notNull().default(100),
   redondear: integer("redondear", { mode: "boolean" }).notNull().default(true),
@@ -40,22 +45,6 @@ export const ingredients = sqliteTable(
     unidadHabitual: text("unidad_habitual", { enum: UNIDADES }).notNull(),
   },
   (t) => [index("ingredients_nombre_idx").on(t.nombre)],
-);
-
-// Cada precio que ha tenido un ingrediente (para mostrar tendencias más adelante).
-export const ingredientPriceHistory = sqliteTable(
-  "ingredient_price_history",
-  {
-    id: text("id").primaryKey(),
-    ingredientId: text("ingredient_id")
-      .notNull()
-      .references(() => ingredients.id, { onDelete: "cascade" }),
-    precioCompraCentavos: integer("precio_compra_centavos").notNull(),
-    cantidadPresentacion: text("cantidad_presentacion").notNull(),
-    unidadCompra: text("unidad_compra", { enum: UNIDADES_COMPRA }).notNull(),
-    vigenteDesde: text("vigente_desde").notNull(),
-  },
-  (t) => [index("ingredient_price_history_ingredient_idx").on(t.ingredientId)],
 );
 
 export const recipes = sqliteTable(
@@ -90,28 +79,32 @@ export const recipeItems = sqliteTable(
       .references(() => ingredients.id),
     cantidad: text("cantidad").notNull(),
     unidad: text("unidad", { enum: UNIDADES }).notNull(),
-    cobrarPaqueteCompleto: integer("cobrar_paquete_completo", { mode: "boolean" })
-      .notNull()
-      .default(false),
+    cobrarPaqueteCompleto: integer("cobrar_paquete_completo", { mode: "boolean" }).notNull().default(false),
     orden: integer("orden").notNull(),
   },
   // Sin ingredientes repetidos en una receta.
   (t) => [uniqueIndex("recipe_items_recipe_ingredient_uq").on(t.recipeId, t.ingredientId)],
 );
 
-// Foto histórica del precio al guardar; el cálculo en vivo no depende de esto.
-export const recipePriceSnapshots = sqliteTable(
-  "recipe_price_snapshots",
-  {
-    id: text("id").primaryKey(),
-    recipeId: text("recipe_id")
-      .notNull()
-      .references(() => recipes.id, { onDelete: "cascade" }),
-    costoTotalCentavos: integer("costo_total_centavos").notNull(),
-    precioSugeridoCentavos: integer("precio_sugerido_centavos").notNull(),
-    parametrosJson: text("parametros_json").notNull(),
-    engineVersion: text("engine_version").notNull(),
-    creadoEn: text("creado_en").notNull(),
-  },
-  (t) => [index("recipe_price_snapshots_recipe_idx").on(t.recipeId)],
-);
+// Logo del negocio: una sola fila (id = 1), en base64 (JPEG). Aparte de
+// settings para no cargarlo cada vez que se leen los Ajustes.
+export const businessLogo = sqliteTable("business_logo", {
+  id: integer("id").primaryKey(),
+  imagenBase64: text("imagen_base64").notNull(),
+  ancho: integer("ancho").notNull(),
+  alto: integer("alto").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// Foto del producto: una por receta, reducida y en base64 (JPEG). Va en su
+// propia tabla para que la lista de recetas no la cargue, y dentro de la BD
+// para que viaje en el respaldo .db.
+export const recipeImages = sqliteTable("recipe_images", {
+  recipeId: text("recipe_id")
+    .primaryKey()
+    .references(() => recipes.id, { onDelete: "cascade" }),
+  imagenBase64: text("imagen_base64").notNull(),
+  ancho: integer("ancho").notNull(),
+  alto: integer("alto").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});

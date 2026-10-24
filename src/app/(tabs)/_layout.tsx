@@ -1,10 +1,15 @@
-import { Link, Tabs } from "expo-router";
-import { Pressable } from "react-native";
+import { Tabs } from "expo-router";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { IconIngredients, IconRecipes, IconSettings } from "@/ui/icons";
+import { HeaderIconButton } from "@/ui/header-icon-button";
+import { IconCart, IconIngredients, IconRecipes, IconSettings } from "@/ui/icons";
 import { TabButton } from "@/ui/tab-button";
 import { colors, fontSize, headerIcon, spacing, tabBar } from "@/ui/theme";
+
+const BotonAjustes = () => (
+  <HeaderIconButton href="/ajustes" icon={<IconSettings size={headerIcon.size} />} accessibilityLabel="Ajustes" />
+);
 
 export default function TabsLayout() {
   // Android dibuja la app detrás de la barra de navegación del sistema
@@ -20,23 +25,7 @@ export default function TabsLayout() {
           fontWeight: "bold",
           color: colors.textPrimary,
         },
-        headerRight: () => (
-          <Link href="/ajustes" asChild>
-            <Pressable
-              hitSlop={8}
-              accessibilityLabel="Ajustes"
-              style={{
-                width: headerIcon.touch,
-                height: headerIcon.touch,
-                marginRight: spacing.sm,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <IconSettings size={headerIcon.size} />
-            </Pressable>
-          </Link>
-        ),
+        headerRight: BotonAjustes,
         sceneStyle: { backgroundColor: colors.background },
         tabBarButton: TabButton,
         tabBarStyle: { height: tabBar.height + insets.bottom },
@@ -49,25 +38,31 @@ export default function TabsLayout() {
           fontWeight: "bold",
           color: colors.textPrimary,
         },
-      }}
-    >
+      }}>
       <Tabs.Screen
         name="index"
         options={{
           title: "Mis recetas",
           tabBarLabel: "Recetas",
-          tabBarIcon: ({ color }) => (
-            <IconRecipes color={color} size={tabBar.iconSize} />
+          // Solo aquí: el Plan de compras parte de las recetas (D52).
+          headerRight: () => (
+            <View style={{ flexDirection: "row" }}>
+              <HeaderIconButton
+                href="/plan-compras"
+                icon={<IconCart size={headerIcon.size} />}
+                accessibilityLabel="Lista del súper"
+              />
+              <BotonAjustes />
+            </View>
           ),
+          tabBarIcon: ({ color }) => <IconRecipes color={color} size={tabBar.iconSize} />,
         }}
       />
       <Tabs.Screen
         name="ingredientes"
         options={{
           title: "Ingredientes",
-          tabBarIcon: ({ color }) => (
-            <IconIngredients color={color} size={tabBar.iconSize} />
-          ),
+          tabBarIcon: ({ color }) => <IconIngredients color={color} size={tabBar.iconSize} />,
         }}
       />
     </Tabs>

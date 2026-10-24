@@ -5,29 +5,37 @@ import {
   etiquetaUnidad,
   UNIDADES_COMPRA,
   newIngredientSchema,
-  updatePriceSchema,
+  updateIngredientSchema,
   type IngredientDetail,
   type IngredientListItem,
   type IngredientMatch,
   type Unidad,
 } from "@/contract/ingredients";
 import { pricingOptionsSchema, type PricingOptions, type RecipePricing } from "@/contract/pricing";
+import { purchasePlanRequestSchema, type PurchaseLine } from "@/contract/purchase";
 import { recipeDraftSchema, recipeItemSchema, type Money, type RecipeDraft } from "@/contract/recipes";
+import { businessSchema, type Business } from "@/contract/business";
 import { settingsSchema, type Settings } from "@/contract/settings";
+import { newImageSchema, PLANTILLAS_FICHA, plantillaFichaSchema, type StoredImage } from "@/contract/share";
+import { planDeCompras } from "@/core/compras";
 import { costearReceta, costoLinea, costoPorUnidadBase, type IngredienteCosteo } from "@/core/costeo";
 import { Big } from "@/core/decimal";
-import { formatearPesos, formatearPesosPrecisos } from "@/core/formato";
-import { limpiarNombre, normalizarNombre, similitud, UMBRAL_PARECIDO } from "@/core/nombres";
-import { calcularPrecioVenta, ENGINE_VERSION } from "@/core/precio";
+import { formatearCantidad, formatearPesos, formatearPesosPrecisos } from "@/core/formato";
+import { limpiarNombre, nombreDeCopia, normalizarNombre, similitud, UMBRAL_PARECIDO } from "@/core/nombres";
+import { calcularPrecioVenta } from "@/core/precio";
 import { piezasPorKgAplicable, TIPO_UNIDAD, unidadesPermitidas } from "@/core/unidades";
 import type { Repos } from "@/db/repos";
-import type { Ingrediente, Receta } from "@/db/repos/tipos";
+import type { Imagen, Ingrediente, Receta } from "@/db/repos/tipos";
 import { SUGERIDOS } from "@/seed/sugeridos";
 
 const UNIDAD_BASE = { masa: "g", volumen: "ml", pieza: "pza" } as const;
 
 // Ajustes mientras el usuario no guarde los suyos.
-const AJUSTES_INICIALES: Settings = { nombreNegocio: "", contacto: "", gananciaPct: 100, gastosFijos: "", redondear: true };
+const AJUSTES_INICIALES: Settings = { gananciaPct: 100, gastosFijos: "", redondear: true };
+const NEGOCIO_INICIAL: Business = { nombreNegocio: "", contacto: "", redesSociales: "", zonaEntrega: "", horario: "" };
+
+const aStoredImage = (img: Imagen | null): StoredImage | null =>
+  img ? { uri: `data:image/jpeg;base64,${img.base64}`, ancho: img.ancho, alto: img.alto } : null;
 
 const mxn = (monto: Big): Money => ({
   amount: monto.toFixed(2),
@@ -61,6 +69,7 @@ export function createLocalApi(repos: Repos): ApiClient {
     porId(repos.ingredientes.obtenerVarios([...new Set(items.map((it) => it.ingredienteId))]));
 
   const ajustes = () => repos.ajustes.obtener() ?? AJUSTES_INICIALES;
+  const negocio = () => repos.ajustes.obtenerNegocio() ?? NEGOCIO_INICIAL;
 
   // `recetas`: en cuántas recetas se usa.
   const aListItem = (ing: Ingrediente, recetas: number): IngredientListItem => {
@@ -134,28 +143,6 @@ export function createLocalApi(repos: Repos): ApiClient {
     };
   };
 
-  // Foto del precio para el historial. Solo si está completa: un costo con
-  // ingredientes sin precio engañaría al compararlo después.
-  const guardarFoto = (recetaId: string) => {
-    const receta = repos.recetas.obtener(recetaId);
-    if (!receta) return;
-    const p = calcular(receta, receta);
-    if (!p.completo) return;
-    repos.recetas.guardarFoto({
-      recetaId,
-      costoTotal: p.costoTotal.amount,
-      precioSugerido: p.precioTotal.amount,
-      parametros: {
-        gananciaPct: receta.gananciaPct,
-        redondear: receta.redondear,
-        piezas: receta.piezas,
-        empaque: receta.empaque,
-        gastosFijos: receta.gastosFijos,
-      },
-      engineVersion: ENGINE_VERSION,
-    });
-  };
-
   // BACK valida siempre, aunque la pantalla ya lo haya hecho.
   const validarReceta = (draft: RecipeDraft) => {
     const valido = recipeDraftSchema.parse(draft);
@@ -200,9 +187,7 @@ export function createLocalApi(repos: Repos): ApiClient {
       const valido = validarReceta(draft);
       // Una receta nueva toma la ganancia y el redondeo de Ajustes.
       const { gananciaPct, redondear } = ajustes();
-      const { id } = repos.recetas.crear({ ...valido, gananciaPct, redondear });
-      guardarFoto(id);
-      return { id };
+      return repos.recetas.crear({ ...valido, gananciaPct, redondear });
     },
 
     async getRecipe(id) {
@@ -233,7 +218,64 @@ export function createLocalApi(repos: Repos): ApiClient {
       if (!repos.recetas.obtener(id)) throw new Error("La receta ya no existe");
       // Se conservan la ganancia y el redondeo elegidos en Resultado.
       repos.recetas.actualizar(id, validarReceta(draft));
-      guardarFoto(id);
+    },
+
+    async deleteRecipe(id) {
+      if (!repos.recetas.obtener(id)) throw new Error("La receta ya no existe");
+      repos.recetas.borrar(id);
+    },
+
+    async duplicateRecipe(id) {
+      const original = repos.recetas.obtener(id);
+      if (!original) throw new Error("La receta ya no existe");
+      const nombres = repos.recetas.listar().map((r) => r.nombre);
+      // La foto vive en otra tabla y no se copia; el aviso "precio cambió" tampoco.
+      return repos.recetas.crear({ ...original, nombre: nombreDeCopia(original.nombre, nombres) });
+    },
+
+    async getPurchasePlan(entrada) {
+      const pedidas = purchasePlanRequestSchema.parse(entrada).recetas.map(({ id, veces }) => {
+        const receta = repos.recetas.obtener(id);
+        if (!receta) throw new Error("La receta ya no existe");
+        return { receta, veces };
+      });
+      const ingredientes = ingredientesDe(pedidas.flatMap((p) => p.receta.items));
+      const ingrediente = (id: string) => {
+        const ing = ingredientes.get(id);
+        if (!ing) throw new Error(`No existe el ingrediente ${id}`);
+        return ing;
+      };
+
+      const plan = planDeCompras(
+        pedidas.map(({ receta, veces }) => ({
+          veces,
+          lineas: receta.items.map((it) => ({
+            ingredienteId: it.ingredienteId,
+            ingrediente: costeo(ingrediente(it.ingredienteId)),
+            linea: { cantidad: new Big(it.cantidad), unidad: it.unidad, paqueteCompleto: it.paqueteCompleto },
+          })),
+        })),
+      );
+
+      const lineas = plan.renglones
+        .map((r): PurchaseLine => {
+          const ing = ingrediente(r.ingredienteId);
+          const tipo = TIPO_UNIDAD[ing.unidadCompra];
+          const necesario = formatearCantidad(r.necesario, tipo);
+          return {
+            ingredienteId: r.ingredienteId,
+            nombre: ing.nombre,
+            // Huevo comprado por kilo: se piensa en piezas, se compra por peso.
+            necesitas: r.piezas ? `${formatearCantidad(r.piezas, "pieza")} (≈${necesario})` : necesario,
+            comprar: `${r.paquetes} ${r.paquetes === 1 ? "paquete" : "paquetes"} de ${cantidadTexto(ing.presentacionCantidad, ing.unidadCompra)}`,
+            sobra: r.sobra.gt(0) ? formatearCantidad(r.sobra, tipo) : null,
+            costo: r.costo ? mxn(r.costo) : null,
+          };
+        })
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+
+      const faltantes = lineas.filter((l) => !l.costo).map((l) => l.nombre);
+      return { lineas, total: mxn(plan.total), completo: faltantes.length === 0, faltantes };
     },
 
     async previewRecipeCost(items) {
@@ -250,7 +292,11 @@ export function createLocalApi(repos: Repos): ApiClient {
         const linea = recipeItemSchema.safeParse(it);
         if (!linea.success) return null;
         return costoLinea(
-          { cantidad: new Big(linea.data.cantidad), unidad: linea.data.unidad, paqueteCompleto: linea.data.paqueteCompleto },
+          {
+            cantidad: new Big(linea.data.cantidad),
+            unidad: linea.data.unidad,
+            paqueteCompleto: linea.data.paqueteCompleto,
+          },
           costeo(ing),
         );
       });
@@ -278,7 +324,45 @@ export function createLocalApi(repos: Repos): ApiClient {
     async saveSaleOptions(recetaId, opciones) {
       if (!repos.recetas.obtener(recetaId)) throw new Error("La receta ya no existe");
       repos.recetas.guardarOpcionesVenta(recetaId, pricingOptionsSchema.parse(opciones));
-      guardarFoto(recetaId);
+    },
+
+    async getRecipeImage(recetaId) {
+      return aStoredImage(repos.imagenes.obtener(recetaId));
+    },
+
+    async saveRecipeImage(recetaId, imagen) {
+      if (!repos.recetas.obtener(recetaId)) throw new Error("La receta ya no existe");
+      repos.imagenes.guardar({ recetaId, ...newImageSchema.parse(imagen) });
+    },
+
+    async removeRecipeImage(recetaId) {
+      repos.imagenes.borrar(recetaId);
+    },
+
+    // Usa lo guardado de la receta (ganancia y redondeo), no lo que se esté probando.
+    async getShareCard(recetaId) {
+      const receta = repos.recetas.obtener(recetaId);
+      if (!receta) throw new Error("La receta ya no existe");
+      const p = calcular(receta, receta);
+      if (!p.completo) throw new Error(`Falta el precio de: ${p.faltantes.join(", ")}`);
+      const n = negocio();
+      // Una plantilla que ya no existe (respaldo de otra versión) vuelve a la primera.
+      const plantilla = plantillaFichaSchema.safeParse(repos.ajustes.obtenerPlantilla());
+      return {
+        plantilla: plantilla.success ? plantilla.data : PLANTILLAS_FICHA[0],
+        nombre: receta.nombre,
+        precio: p.precioUnitario.display,
+        detalle: receta.venderPorPiezas ? "por pieza" : null,
+        negocio: n.nombreNegocio.trim() || null,
+        contacto: n.contacto.trim() || null,
+        redesSociales: n.redesSociales.trim() || null,
+        zonaEntrega: n.zonaEntrega.trim() || null,
+        horario: n.horario.trim() || null,
+      };
+    },
+
+    async saveShareTemplate(plantilla) {
+      repos.ajustes.guardarPlantilla(plantillaFichaSchema.parse(plantilla));
     },
 
     async listIngredients() {
@@ -307,7 +391,7 @@ export function createLocalApi(repos: Repos): ApiClient {
         nombre: limpiarNombre(valido.nombre),
         unidadCompra: valido.presentacionUnidad,
         presentacionCantidad: valido.presentacionCantidad,
-        precio: valido.precio === "" ? null : valido.precio,
+        precio: valido.precio,
         piezasPorKg: piezasPorKgAplicable(valido.presentacionUnidad, valido.piezasPorKg),
         unidadHabitual: valido.presentacionUnidad,
       });
@@ -333,22 +417,37 @@ export function createLocalApi(repos: Repos): ApiClient {
       };
     },
 
-    async updateIngredientPrice(id, data) {
+    async updateIngredient(id, data) {
       const ing = repos.ingredientes.obtener(id);
       if (!ing) throw new Error("El ingrediente ya no existe");
-      const valido = updatePriceSchema.parse(data);
-      // Cambiar de tipo (kg → L) rompería las recetas que ya lo usan en gramos.
+      const valido = updateIngredientSchema.parse(data);
+      // El tipo nunca cambia: pasar de kg a L rompería las recetas que lo usan en gramos.
       if (TIPO_UNIDAD[valido.presentacionUnidad] !== TIPO_UNIDAD[ing.unidadCompra]) {
         throw new Error("La presentación debe ser del mismo tipo (peso, volumen o pieza)");
       }
+      const nombre = limpiarNombre(valido.nombre);
+      // Puede cambiar acentos o mayúsculas de su propio nombre, no tomar el de otro.
+      const repetido = buscarCoincidencia(nombre).exacto;
+      if (repetido && repetido.id !== id) {
+        throw new Error(`Ya existe un ingrediente llamado «${repetido.nombre}»`);
+      }
+      // Cambiar solo el nombre no mueve costos: no hay aviso.
+      const cambioPrecio =
+        ing.precio === null ||
+        !new Big(valido.precio).eq(ing.precio) ||
+        !new Big(valido.presentacionCantidad).eq(ing.presentacionCantidad) ||
+        valido.presentacionUnidad !== ing.unidadCompra;
       // Los costos no se guardan: se recalculan al leer. Solo se marca el aviso.
-      const recetasAfectadas = repos.ingredientes.actualizarPrecio(id, {
-        presentacionCantidad: valido.presentacionCantidad,
-        unidadCompra: valido.presentacionUnidad,
-        precio: valido.precio,
-      });
-      // Cada receta que lo usa cambió de precio: va a su historial.
-      for (const r of repos.recetas.queUsan(id)) guardarFoto(r.id);
+      const recetasAfectadas = repos.ingredientes.actualizar(
+        id,
+        {
+          nombre,
+          presentacionCantidad: valido.presentacionCantidad,
+          unidadCompra: valido.presentacionUnidad,
+          precio: valido.precio,
+        },
+        cambioPrecio,
+      );
       return { recetasAfectadas };
     },
 
@@ -367,6 +466,26 @@ export function createLocalApi(repos: Repos): ApiClient {
 
     async updateSettings(data) {
       repos.ajustes.guardar(settingsSchema.parse(data));
+    },
+
+    async getBusiness() {
+      return negocio();
+    },
+
+    async updateBusiness(data) {
+      repos.ajustes.guardarNegocio(businessSchema.parse(data));
+    },
+
+    async getLogo() {
+      return aStoredImage(repos.logo.obtener());
+    },
+
+    async saveLogo(imagen) {
+      repos.logo.guardar(newImageSchema.parse(imagen));
+    },
+
+    async removeLogo() {
+      repos.logo.borrar();
     },
   };
 }

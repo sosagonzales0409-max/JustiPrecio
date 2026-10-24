@@ -5,9 +5,9 @@ import type { PricingOptions } from "@/contract/pricing";
 import type { RecipeItem } from "@/contract/recipes";
 import { aCentavos, aPesos } from "@/db/dinero";
 import { ahora, nuevoId } from "@/db/ids";
-import { recipeItems, recipePriceSnapshots, recipes } from "@/db/schema";
+import { recipeItems, recipes } from "@/db/schema";
 
-import type { CambioReceta, Db, FotoPrecio, Receta, RecetaNueva } from "./tipos";
+import type { CambioReceta, Db, Receta, RecetaNueva } from "./tipos";
 
 type FilaReceta = typeof recipes.$inferSelect;
 type FilaItem = typeof recipeItems.$inferSelect;
@@ -67,7 +67,12 @@ export function recetasRepo(db: Db) {
     listar(): Receta[] {
       const filas = db.select().from(recipes).orderBy(asc(recipes.createdAt)).all();
       const items = itemsDe();
-      return filas.map((f) => aReceta(f, items.filter((it) => it.recipeId === f.id)));
+      return filas.map((f) =>
+        aReceta(
+          f,
+          items.filter((it) => it.recipeId === f.id),
+        ),
+      );
     },
 
     obtener(id: string): Receta | null {
@@ -117,6 +122,11 @@ export function recetasRepo(db: Db) {
       });
     },
 
+    // Sus líneas y su foto se borran en cascada; los ingredientes se quedan.
+    borrar(id: string) {
+      db.delete(recipes).where(eq(recipes.id, id)).run();
+    },
+
     guardarOpcionesVenta(id: string, opciones: PricingOptions) {
       db.update(recipes)
         .set({ gananciaPct: opciones.gananciaPct, redondear: opciones.redondear, updatedAt: ahora() })
@@ -127,20 +137,6 @@ export function recetasRepo(db: Db) {
     // Ver el Resultado quita el aviso "precio de insumo cambió".
     marcarPrecioRevisado(id: string) {
       db.update(recipes).set({ precioCambio: false }).where(eq(recipes.id, id)).run();
-    },
-
-    guardarFoto(foto: FotoPrecio) {
-      db.insert(recipePriceSnapshots)
-        .values({
-          id: nuevoId(),
-          recipeId: foto.recetaId,
-          costoTotalCentavos: aCentavos(foto.costoTotal),
-          precioSugeridoCentavos: aCentavos(foto.precioSugerido),
-          parametrosJson: JSON.stringify(foto.parametros),
-          engineVersion: foto.engineVersion,
-          creadoEn: ahora(),
-        })
-        .run();
     },
   };
 }

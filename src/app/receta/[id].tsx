@@ -1,23 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Switch,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, queryKeys } from "@/api";
 import type { PricingOptions } from "@/contract/pricing";
+import { PhotoHeaderButton, RecipePhoto } from "@/features/photo/recipe-photo";
+import { useFotoReceta } from "@/features/photo/use-foto-receta";
 import { DesgloseCard } from "@/features/pricing/desglose-card";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
 import { EmptyState } from "@/ui/empty-state";
-import { IconChevron } from "@/ui/icons";
+import { IconChevron, IconShare } from "@/ui/icons";
 import { PrimaryButton } from "@/ui/primary-button";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
@@ -29,6 +23,7 @@ export default function ResultadoScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [verIngredientes, setVerIngredientes] = useState(false);
+  const fotoReceta = useFotoReceta(id);
 
   // Lo guardado en la receta.
   const guardado = useQuery({ queryKey: queryKeys.pricing(id), queryFn: () => api.getPricing(id) });
@@ -64,6 +59,34 @@ export default function ResultadoScreen() {
     onError: () => Toast.show("No se pudieron guardar los cambios", "error"),
   });
 
+  const eliminar = useMutation({
+    mutationFn: () => api.deleteRecipe(id),
+    onSuccess: () => {
+      // Recetas y el "Usado en" de los ingredientes cambian. El precio de esta
+      // receta no se invalida: volvería a pedirse mientras la pantalla se cierra.
+      queryClient.invalidateQueries({ queryKey: queryKeys.recipes });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ingredients });
+      Toast.show("Receta eliminada");
+      router.dismissTo("/");
+    },
+    onError: (error) => Toast.show(error.message, "error"),
+  });
+
+  const duplicar = useMutation({
+    mutationFn: () => api.duplicateRecipe(id),
+    onSuccess: ({ id: copia }) => {
+      // Recetas y el "Usado en" de los ingredientes cambian.
+      queryClient.invalidateQueries({ queryKey: queryKeys.recipes });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ingredients });
+      Toast.show("Receta duplicada");
+      // La copia toma el lugar de la original y Editar se abre encima:
+      // al guardar o salir de Editar se regresa al Resultado de la copia.
+      router.replace({ pathname: "/receta/[id]", params: { id: copia } });
+      router.push({ pathname: "/receta/editar/[id]", params: { id: copia } });
+    },
+    onError: (error) => Toast.show(error.message, "error"),
+  });
+
   const pricing = preview.data ?? guardado.data;
 
   if (guardado.isPending) {
@@ -81,9 +104,38 @@ export default function ResultadoScreen() {
   const huboCambios =
     actuales.gananciaPct !== guardado.data.gananciaPct || actuales.redondear !== guardado.data.redondear;
 
+  const confirmarEliminar = () => {
+    Alert.alert("¿Eliminar receta?", `«${pricing.nombre}» se borrará. Tus ingredientes no se borran.`, [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Eliminar", style: "destructive", onPress: () => eliminar.mutate() },
+    ]);
+  };
+
+  // La copia lleva la ganancia guardada: si hay otra a prueba, que se decida antes.
+  const duplicarReceta = () => {
+    if (huboCambios) {
+      Alert.alert("Cambios sin guardar", "Guarda los cambios para duplicar esta receta.");
+      return;
+    }
+    if (!duplicar.isPending) duplicar.mutate();
+  };
+
+  // La ficha usa el precio guardado y siempre lleva foto.
+  const compartir = () => {
+    if (huboCambios) {
+      Alert.alert("Cambios sin guardar", "Guarda los cambios para compartir este precio.");
+      return;
+    }
+    if (!fotoReceta.foto) {
+      Alert.alert("Falta la foto", "Agrégala con el ícono de arriba para poder compartir.");
+      return;
+    }
+    router.push({ pathname: "/receta/compartir/[id]", params: { id } });
+  };
+
   return (
     <View style={styles.container}>
-      <Stack.Screen options={{ title: pricing.nombre }} />
+      <Stack.Screen options={{ title: pricing.nombre, headerRight: () => <PhotoHeaderButton {...fotoReceta} /> }} />
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}>
         {!pricing.completo && (
@@ -92,6 +144,8 @@ export default function ResultadoScreen() {
             message="El precio sugerido no incluye esos ingredientes."
           />
         )}
+
+        <RecipePhoto {...fotoReceta} />
 
         <View style={styles.hero}>
           <Text style={styles.heroLabel}>
@@ -105,6 +159,8 @@ export default function ResultadoScreen() {
           )}
           {pricing.redondeado && <Text style={styles.heroHint}>Redondeado hacia arriba</Text>}
         </View>
+
+        <PrimaryButton label="Compartir" icon={<IconShare />} onPress={compartir} style={styles.share} />
 
         <Text style={styles.sectionLabel}>Ganancia sobre tu costo</Text>
         <GananciaPicker
@@ -145,9 +201,7 @@ export default function ResultadoScreen() {
           style={styles.toggle}
           accessibilityRole="button"
           accessibilityState={{ expanded: verIngredientes }}>
-          <Text style={styles.toggleLabel}>
-            {verIngredientes ? "Ocultar ingredientes" : "Ver ingredientes"}
-          </Text>
+          <Text style={styles.toggleLabel}>{verIngredientes ? "Ocultar ingredientes" : "Ver ingredientes"}</Text>
           <IconChevron
             color={colors.primary}
             style={{ transform: [{ rotate: verIngredientes ? "-90deg" : "90deg" }] }}
@@ -180,6 +234,16 @@ export default function ResultadoScreen() {
             variant="secondary"
             onPress={() => router.push({ pathname: "/receta/editar/[id]", params: { id } })}
           />
+          <PrimaryButton
+            label={duplicar.isPending ? "Duplicando…" : "Duplicar receta"}
+            variant="secondary"
+            onPress={duplicarReceta}
+          />
+          <PrimaryButton
+            label={eliminar.isPending ? "Eliminando…" : "Eliminar receta"}
+            variant="secondary"
+            onPress={() => !eliminar.isPending && confirmarEliminar()}
+          />
         </View>
       </ScrollView>
     </View>
@@ -191,6 +255,7 @@ const styles = StyleSheet.create({
   loading: { flex: 1 },
   content: { padding: spacing.lg },
   hero: { alignItems: "center", paddingVertical: spacing.xl },
+  share: { marginBottom: spacing.xl },
   heroLabel: { fontSize: fontSize.label, color: colors.textSecondary },
   heroPrice: {
     fontSize: 40,

@@ -4,28 +4,32 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import {
   UNIDAD_LABEL,
-  updatePriceSchema,
+  updateIngredientSchema,
   type IngredientDetail,
-  type UpdatePrice,
+  type UpdateIngredient,
 } from "@/contract/ingredients";
 import { Chip } from "@/ui/chip";
 import { FieldLabel } from "@/ui/field-label";
 import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
+import { TextField } from "@/ui/text-field";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 
 interface Props {
   ingrediente: IngredientDetail;
   guardando: boolean;
   onCancel: () => void;
-  onSave: (data: UpdatePrice) => void;
+  // cambioPrecio: se tocó el precio o el paquete (para avisar a qué recetas afecta)
+  onSave: (data: UpdateIngredient, cambioPrecio: boolean) => void;
 }
 
-// "Actualizar precio" (V7): nuevo precio y, si cambió, la presentación.
-export function UpdatePriceForm({ ingrediente, guardando, onCancel, onSave }: Props) {
-  const { control, handleSubmit } = useForm<UpdatePrice>({
-    resolver: zodResolver(updatePriceSchema),
+// "Editar" (V7): nombre, paquete y precio. Las piezas por kilo y el tipo de
+// unidad no se editan.
+export function EditIngredientForm({ ingrediente, guardando, onCancel, onSave }: Props) {
+  const { control, handleSubmit, formState } = useForm<UpdateIngredient>({
+    resolver: zodResolver(updateIngredientSchema),
     defaultValues: {
+      nombre: ingrediente.nombre,
       presentacionCantidad: ingrediente.presentacionCantidad,
       presentacionUnidad: ingrediente.unidadCompra,
       precio: ingrediente.precio ?? "",
@@ -33,8 +37,28 @@ export function UpdatePriceForm({ ingrediente, guardando, onCancel, onSave }: Pr
     mode: "onTouched",
   });
 
+  const guardar = handleSubmit((data) => {
+    const { precio, presentacionCantidad, presentacionUnidad } = formState.dirtyFields;
+    onSave(data, !!(precio || presentacionCantidad || presentacionUnidad));
+  });
+
   return (
     <View style={styles.card}>
+      <Controller
+        control={control}
+        name="nombre"
+        render={({ field, fieldState }) => (
+          <TextField
+            label="Nombre"
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            error={fieldState.error?.message}
+            autoCapitalize="sentences"
+          />
+        )}
+      />
+
       <FieldLabel text="Contenido del paquete" />
       <Controller
         control={control}
@@ -84,7 +108,7 @@ export function UpdatePriceForm({ ingrediente, guardando, onCancel, onSave }: Pr
         <PrimaryButton label="Cancelar" variant="secondary" onPress={onCancel} style={styles.flex} />
         <PrimaryButton
           label={guardando ? "Guardando…" : "Guardar"}
-          onPress={handleSubmit((data) => !guardando && onSave(data))}
+          onPress={() => !guardando && guardar()}
           style={styles.flex}
         />
       </View>
