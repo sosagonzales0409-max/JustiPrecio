@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors, fontSize, radius } from './theme';
+import { colors, fontSize, radius } from "./theme";
 
 interface Props {
   value: number;
@@ -21,10 +21,10 @@ export function NumericStepper({ value, onChange, min = 0, max = 9999, accessibi
       accessibilityRole="adjustable"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min, max, now: value }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'increment' && canIncrease) onChange(value + 1);
-        if (e.nativeEvent.actionName === 'decrement' && canDecrease) onChange(value - 1);
+        if (e.nativeEvent.actionName === "increment" && canIncrease) onChange(value + 1);
+        if (e.nativeEvent.actionName === "decrement" && canDecrease) onChange(value - 1);
       }}>
       <Pressable
         onPress={() => canDecrease && onChange(value - 1)}
@@ -47,23 +47,23 @@ export function NumericStepper({ value, onChange, min = 0, max = 9999, accessibi
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
     backgroundColor: colors.background,
     borderRadius: radius.md,
     height: 44,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
-  button: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  sign: { fontSize: fontSize.heading, fontWeight: 'bold', color: colors.textPrimary },
+  button: { width: 44, height: 44, justifyContent: "center", alignItems: "center" },
+  sign: { fontSize: fontSize.heading, fontWeight: "bold", color: colors.textPrimary },
   disabled: { color: colors.textMuted },
   value: {
     fontSize: fontSize.itemTitle,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: colors.textPrimary,
     minWidth: 36,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
   },
 });

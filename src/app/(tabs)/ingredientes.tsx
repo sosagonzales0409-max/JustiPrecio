@@ -25,7 +25,12 @@ export default function IngredientesScreen() {
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [creando, setCreando] = useState(false);
 
-  const { data: ingredientes, isPending, isError, refetch } = useQuery({
+  const {
+    data: ingredientes,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.ingredients,
     queryFn: () => api.listIngredients(),
   });

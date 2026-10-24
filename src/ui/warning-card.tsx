@@ -25,21 +25,17 @@ export function WarningCard({ title, message, actions = [] }: Props) {
       </View>
       {!!message && <Text style={styles.message}>{message}</Text>}
       {actions.length > 0 && (
-      <View style={styles.actions}>
-        {actions.map((a) => (
-          <Pressable
-            key={a.label}
-            onPress={a.onPress}
-            accessibilityRole="button"
-            style={({ pressed }) => [
-              styles.button,
-              a.primary && styles.primary,
-              pressed && styles.pressed,
-            ]}>
-            <Text style={[styles.buttonLabel, a.primary && styles.primaryLabel]}>{a.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+        <View style={styles.actions}>
+          {actions.map((a) => (
+            <Pressable
+              key={a.label}
+              onPress={a.onPress}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.button, a.primary && styles.primary, pressed && styles.pressed]}>
+              <Text style={[styles.buttonLabel, a.primary && styles.primaryLabel]}>{a.label}</Text>
+            </Pressable>
+          ))}
+        </View>
       )}
     </View>
   );

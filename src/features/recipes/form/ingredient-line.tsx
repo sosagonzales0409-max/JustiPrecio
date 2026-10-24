@@ -67,12 +67,7 @@ export function IngredientLine({ control, index, nombre, unidades, piezasPorKg, 
           )}
         />
         {/* El costo de la línea lo calcula BACK (api.previewRecipeCost). */}
-        <Text
-          style={[
-            styles.cost,
-            conCosto && styles.costReady,
-            costo === "sin precio" && styles.costMissing,
-          ]}>
+        <Text style={[styles.cost, conCosto && styles.costReady, costo === "sin precio" && styles.costMissing]}>
           {costo}
         </Text>
       </View>
@@ -88,12 +83,7 @@ export function IngredientLine({ control, index, nombre, unidades, piezasPorKg, 
               contentContainerStyle={styles.units}
               keyboardShouldPersistTaps="handled">
               {unidades.map((u) => (
-                <Chip
-                  key={u}
-                  label={UNIDAD_LABEL[u]}
-                  selected={field.value === u}
-                  onPress={() => field.onChange(u)}
-                />
+                <Chip key={u} label={UNIDAD_LABEL[u]} selected={field.value === u} onPress={() => field.onChange(u)} />
               ))}
             </ScrollView>
             {!!notaDeUnidad(field.value, piezasPorKg) && (

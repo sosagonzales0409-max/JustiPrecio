@@ -1,8 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import type { RecipeListItem } from '@/contract/recipes';
-import { IconChevron, IconWarning } from '@/ui/icons';
-import { colors, fontSize, radius, spacing } from '@/ui/theme';
+import type { RecipeListItem } from "@/contract/recipes";
+import { IconChevron, IconWarning } from "@/ui/icons";
+import { colors, fontSize, radius, spacing } from "@/ui/theme";
 
 interface Props {
   recipe: RecipeListItem;
@@ -24,7 +24,7 @@ export function RecipeCard({ recipe, onPress }: Props) {
         </Text>
         <IconChevron />
       </View>
-      <Text style={styles.subtitle}>{venderPorPiezas ? `${piezas} piezas` : 'Entero'}</Text>
+      <Text style={styles.subtitle}>{venderPorPiezas ? `${piezas} piezas` : "Entero"}</Text>
 
       <View style={styles.amounts}>
         <View>
@@ -32,14 +32,12 @@ export function RecipeCard({ recipe, onPress }: Props) {
           <Text style={styles.cost}>{costo.display}</Text>
         </View>
         <View style={styles.priceBlock}>
-          <Text style={styles.amountLabel}>{venderPorPiezas ? 'Precio c/u' : 'Precio'}</Text>
+          <Text style={styles.amountLabel}>{venderPorPiezas ? "Precio c/u" : "Precio"}</Text>
           <Text style={styles.price}>{precio.display}</Text>
         </View>
       </View>
 
-      {faltantes.length > 0 && (
-        <Warning text={`Falta precio: ${faltantes.join(', ')}`} />
-      )}
+      {faltantes.length > 0 && <Warning text={`Falta precio: ${faltantes.join(", ")}`} />}
       {precioCambio && <Warning text="Precio de insumo cambió" />}
     </Pressable>
   );
@@ -63,18 +61,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderRadius: radius.md,
     elevation: 3,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOpacity: 0.07,
     shadowOffset: { width: 0, height: 2 },
     shadowRadius: 4,
   },
   pressed: { opacity: 0.7 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { flex: 1, fontSize: fontSize.itemTitle, fontWeight: 'bold', color: colors.textPrimary },
+  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { flex: 1, fontSize: fontSize.itemTitle, fontWeight: "bold", color: colors.textPrimary },
   subtitle: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: 2 },
   amounts: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: spacing.sm,
@@ -83,17 +81,17 @@ const styles = StyleSheet.create({
   amountLabel: { fontSize: fontSize.caption, color: colors.textSecondary },
   cost: {
     fontSize: fontSize.body,
-    fontWeight: '600',
+    fontWeight: "600",
     color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ["tabular-nums"],
   },
-  priceBlock: { alignItems: 'flex-end' },
+  priceBlock: { alignItems: "flex-end" },
   price: {
     fontSize: fontSize.itemTitle,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: colors.success,
-    fontVariant: ['tabular-nums'],
+    fontVariant: ["tabular-nums"],
   },
-  warning: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.sm },
-  warningText: { flex: 1, fontSize: fontSize.caption, fontWeight: '600', color: colors.warning },
+  warning: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm },
+  warningText: { flex: 1, fontSize: fontSize.caption, fontWeight: "600", color: colors.warning },
 });

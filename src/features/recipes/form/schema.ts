@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 import { UNIDADES } from "@/contract/ingredients";
-import {
-  recipeDraftBaseSchema,
-  recipeItemSchema,
-  validarPiezas,
-  validarSinRepetidos,
-} from "@/contract/recipes";
+import { recipeDraftBaseSchema, recipeItemSchema, validarPiezas, validarSinRepetidos } from "@/contract/recipes";
 
 // El formulario guarda, además del borrador que se manda a BACK, datos que
 // solo sirven para pintar cada línea (nombre y unidades que puede usar).

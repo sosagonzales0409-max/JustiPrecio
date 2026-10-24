@@ -23,9 +23,7 @@ export function StepEmpaque({ control }: Props) {
           <MoneyField
             label={venderPorPiezas ? "Empaque de cada pieza" : "Empaque"}
             hint={
-              venderPorPiezas
-                ? "Cajita, bolsa, servilleta… Se cobra uno por cada pieza."
-                : "Caja, base, bolsa, moño…"
+              venderPorPiezas ? "Cajita, bolsa, servilleta… Se cobra uno por cada pieza." : "Caja, base, bolsa, moño…"
             }
             value={field.value}
             onChange={field.onChange}

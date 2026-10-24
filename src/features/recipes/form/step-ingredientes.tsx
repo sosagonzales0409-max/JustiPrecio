@@ -71,11 +71,7 @@ export function StepIngredientes({ control }: Props) {
           onPress={() => openPicker("crear")}
           style={styles.action}
         />
-        <PrimaryButton
-          label="Agregar ingrediente"
-          onPress={() => openPicker("lista")}
-          style={styles.action}
-        />
+        <PrimaryButton label="Agregar ingrediente" onPress={() => openPicker("lista")} style={styles.action} />
       </View>
 
       {fields.map((field, index) => (
@@ -92,9 +88,7 @@ export function StepIngredientes({ control }: Props) {
         />
       ))}
 
-      {fields.length === 0 && (
-        <Text style={styles.empty}>Agrega los ingredientes que usa esta receta.</Text>
-      )}
+      {fields.length === 0 && <Text style={styles.empty}>Agrega los ingredientes que usa esta receta.</Text>}
       {!!listError && <Text style={styles.error}>{listError}</Text>}
 
       <View style={styles.summary}>

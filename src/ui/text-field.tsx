@@ -1,7 +1,7 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
-import { FieldLabel } from './field-label';
-import { colors, fontSize, radius, spacing } from './theme';
+import { FieldLabel } from "./field-label";
+import { colors, fontSize, radius, spacing } from "./theme";
 
 interface Props extends TextInputProps {
   label: string;

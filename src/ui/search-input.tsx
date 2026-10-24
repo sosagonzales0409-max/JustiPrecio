@@ -1,6 +1,6 @@
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput } from "react-native";
 
-import { colors, fontSize, radius, spacing } from './theme';
+import { colors, fontSize, radius, spacing } from "./theme";
 
 interface Props {
   value: string;

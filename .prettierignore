@@ -1,0 +1,9 @@
+# Generados o de terceros
+drizzle/
+patches/
+android/
+ios/
+package-lock.json
+
+# Documentos: sus tablas se escriben a mano
+*.md

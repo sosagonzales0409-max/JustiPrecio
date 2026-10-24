@@ -1,24 +1,29 @@
-import { useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 
-import { api, queryKeys } from '@/api';
-import { RecipeCard } from '@/features/recipes/recipe-card';
-import { EmptyState } from '@/ui/empty-state';
-import { IconPlus, IconRecipes } from '@/ui/icons';
-import { PrimaryButton } from '@/ui/primary-button';
-import { filterBySearch } from '@/ui/search';
-import { SearchInput } from '@/ui/search-input';
-import { colors, fontSize, spacing } from '@/ui/theme';
+import { api, queryKeys } from "@/api";
+import { RecipeCard } from "@/features/recipes/recipe-card";
+import { EmptyState } from "@/ui/empty-state";
+import { IconPlus, IconRecipes } from "@/ui/icons";
+import { PrimaryButton } from "@/ui/primary-button";
+import { filterBySearch } from "@/ui/search";
+import { SearchInput } from "@/ui/search-input";
+import { colors, fontSize, spacing } from "@/ui/theme";
 
-const nuevaReceta = () => router.push('/receta/nueva');
-const verResultado = (id: string) => router.push({ pathname: '/receta/[id]', params: { id } });
+const nuevaReceta = () => router.push("/receta/nueva");
+const verResultado = (id: string) => router.push({ pathname: "/receta/[id]", params: { id } });
 
 export default function RecetasScreen() {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   // Se vuelve a pedir sola cuando otra pantalla guarda algo (invalidateQueries).
-  const { data: recipes, isPending, isError, refetch } = useQuery({
+  const {
+    data: recipes,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.recipes,
     queryFn: () => api.listRecipes(),
   });
@@ -88,7 +93,7 @@ const styles = StyleSheet.create({
   noResults: {
     fontSize: fontSize.body,
     color: colors.textMuted,
-    textAlign: 'center',
+    textAlign: "center",
     marginTop: spacing.xl,
   },
 });

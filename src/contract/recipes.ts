@@ -46,10 +46,7 @@ export const recipeDraftBaseSchema = z.object({
 });
 
 // Reglas entre campos; se aplican al borrador y al formulario.
-export function validarPiezas(
-  draft: { venderPorPiezas: boolean; piezas: number },
-  ctx: z.RefinementCtx,
-) {
+export function validarPiezas(draft: { venderPorPiezas: boolean; piezas: number }, ctx: z.RefinementCtx) {
   if (draft.venderPorPiezas && draft.piezas < 2) {
     ctx.addIssue({ code: "custom", path: ["piezas"], message: "Para vender por piezas elige al menos 2" });
   }
@@ -67,9 +64,7 @@ export function validarSinRepetidos(draft: { items: { ingredienteId: string }[] 
 }
 
 // El mismo esquema valida el formulario y, después, la entrada en BACK.
-export const recipeDraftSchema = recipeDraftBaseSchema
-  .superRefine(validarPiezas)
-  .superRefine(validarSinRepetidos);
+export const recipeDraftSchema = recipeDraftBaseSchema.superRefine(validarPiezas).superRefine(validarSinRepetidos);
 
 export type RecipeItem = z.infer<typeof recipeItemSchema>;
 export type RecipeDraft = z.infer<typeof recipeDraftSchema>;

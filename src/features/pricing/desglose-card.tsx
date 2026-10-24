@@ -6,9 +6,7 @@ import { colors, fontSize, radius, spacing } from "@/ui/theme";
 // "En qué se va el costo" y la ganancia real. Solo pinta lo que llega de BACK.
 export function DesgloseCard({ pricing }: { pricing: RecipePricing }) {
   const { venderPorPiezas, piezas } = pricing;
-  const empaqueLabel = venderPorPiezas
-    ? `Empaque (${piezas} × ${pricing.empaqueUnitario.display})`
-    : "Empaque";
+  const empaqueLabel = venderPorPiezas ? `Empaque (${piezas} × ${pricing.empaqueUnitario.display})` : "Empaque";
 
   return (
     <View style={styles.card}>
@@ -18,9 +16,7 @@ export function DesgloseCard({ pricing }: { pricing: RecipePricing }) {
       <Fila label={empaqueLabel} value={pricing.empaque.display} />
       <View style={styles.divider} />
       <Fila label="Costo total" value={pricing.costoTotal.display} bold />
-      {venderPorPiezas && (
-        <Fila label={`Precio total (${piezas} piezas)`} value={pricing.precioTotal.display} bold />
-      )}
+      {venderPorPiezas && <Fila label={`Precio total (${piezas} piezas)`} value={pricing.precioTotal.display} bold />}
       <View style={styles.ganancia}>
         <Text style={styles.gananciaLabel}>Tu ganancia</Text>
         <Text style={styles.gananciaValue}>

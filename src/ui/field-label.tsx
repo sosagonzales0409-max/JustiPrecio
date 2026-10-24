@@ -1,6 +1,6 @@
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from "react-native";
 
-import { colors, fontSize, spacing } from './theme';
+import { colors, fontSize, spacing } from "./theme";
 
 // Etiqueta de un campo de formulario.
 export function FieldLabel({ text }: { text: string }) {

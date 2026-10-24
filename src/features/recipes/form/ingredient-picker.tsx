@@ -123,11 +123,7 @@ export function IngredientPicker({ visible, mode, yaAgregados = [], onClose, onS
               data={filterBySearch(ingredientes.data ?? [], search, (i) => i.nombre)}
               keyExtractor={(item) => item.id}
               renderItem={({ item }) => (
-                <OwnRow
-                  item={item}
-                  agregado={yaAgregados.includes(item.id)}
-                  onPress={() => select(desdeLista(item))}
-                />
+                <OwnRow item={item} agregado={yaAgregados.includes(item.id)} onPress={() => select(desdeLista(item))} />
               )}
               ItemSeparatorComponent={Separator}
               keyboardShouldPersistTaps="handled"
@@ -146,15 +142,7 @@ export function IngredientPicker({ visible, mode, yaAgregados = [], onClose, onS
   );
 }
 
-function OwnRow({
-  item,
-  agregado,
-  onPress,
-}: {
-  item: IngredientListItem;
-  agregado: boolean;
-  onPress: () => void;
-}) {
+function OwnRow({ item, agregado, onPress }: { item: IngredientListItem; agregado: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
