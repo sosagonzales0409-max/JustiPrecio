@@ -50,6 +50,7 @@ const nuevaReceta = (ingredienteIds: string[]) =>
     notas: "",
     gananciaPct: 100,
     redondear: true,
+    precioPropio: null,
   });
 
 describe("ingredientes", () => {
@@ -112,8 +113,10 @@ describe("recetas", () => {
 
   test("ganancia y redondeo se guardan aparte de la edición", () => {
     const { id } = nuevaReceta([harina().id]);
-    repos.recetas.guardarOpcionesVenta(id, { gananciaPct: 150, redondear: false });
-    expect(repos.recetas.obtener(id)).toMatchObject({ gananciaPct: 150, redondear: false });
+    repos.recetas.guardarOpcionesVenta(id, { gananciaPct: 150, redondear: false, precioPropio: "45.5" });
+    expect(repos.recetas.obtener(id)).toMatchObject({ gananciaPct: 150, redondear: false, precioPropio: "45.50" });
+    repos.recetas.guardarOpcionesVenta(id, { gananciaPct: 150, redondear: false, precioPropio: null });
+    expect(repos.recetas.obtener(id)?.precioPropio).toBeNull();
   });
 
   test("al borrarla se van sus líneas; el ingrediente se queda", () => {

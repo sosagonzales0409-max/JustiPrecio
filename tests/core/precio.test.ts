@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { Big } from "../../src/core/decimal";
-import { calcularPrecioVenta } from "../../src/core/precio";
+import { calcularPrecioVenta, gananciaConPrecioPropio } from "../../src/core/precio";
 
 const calcular = (costo: string, piezas: number, ganancia: string, redondear = true) =>
   calcularPrecioVenta({
@@ -56,6 +56,28 @@ describe("ganancia", () => {
 
   test("costo 0 no divide entre cero", () => {
     expect(calcular("0", 1, "100").gananciaPctReal.toFixed(1)).toBe("0.0");
+  });
+});
+
+describe("tu propio precio (D54)", () => {
+  const conPrecio = (costo: string, piezas: number, precio: string) =>
+    gananciaConPrecioPropio({ costoTotal: new Big(costo), piezas, precioUnitario: new Big(precio) });
+
+  test("pastel de $223 vendido en $450: gana $227", () => {
+    const r = conPrecio("223", 1, "450");
+    expect(r.ganancia.toFixed(2)).toBe("227.00");
+    expect(r.gananciaPctReal.toFixed(1)).toBe("101.8");
+    expect(r.redondeado).toBe(false);
+  });
+
+  test("12 piezas a $18 no cubren $223: pierde $7", () => {
+    const r = conPrecio("223", 12, "18");
+    expect(r.precioTotal.toFixed(2)).toBe("216.00");
+    expect(r.ganancia.toFixed(2)).toBe("-7.00");
+  });
+
+  test("rechaza un precio de 0", () => {
+    expect(() => conPrecio("100", 1, "0")).toThrow(RangeError);
   });
 });
 

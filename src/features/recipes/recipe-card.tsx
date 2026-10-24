@@ -10,7 +10,7 @@ interface Props {
 }
 
 export function RecipeCard({ recipe, onPress }: Props) {
-  const { nombre, venderPorPiezas, piezas, costo, precio, faltantes, precioCambio } = recipe;
+  const { nombre, venderPorPiezas, piezas, costo, precio, faltantes, precioCambio, pierde } = recipe;
 
   return (
     <Pressable
@@ -33,21 +33,23 @@ export function RecipeCard({ recipe, onPress }: Props) {
         </View>
         <View style={styles.priceBlock}>
           <Text style={styles.amountLabel}>{venderPorPiezas ? "Precio c/u" : "Precio"}</Text>
-          <Text style={styles.price}>{precio.display}</Text>
+          <Text style={[styles.price, pierde && styles.pricePierde]}>{precio.display}</Text>
         </View>
       </View>
 
       {faltantes.length > 0 && <Warning text={`Falta precio: ${faltantes.join(", ")}`} />}
       {precioCambio && <Warning text="Precio de insumo cambió" />}
+      {pierde && <Warning text="Pierdes dinero con tu precio" danger />}
     </Pressable>
   );
 }
 
-function Warning({ text }: { text: string }) {
+function Warning({ text, danger }: { text: string; danger?: boolean }) {
+  const color = danger ? colors.danger : colors.warning;
   return (
     <View style={styles.warning}>
-      <IconWarning />
-      <Text style={styles.warningText} numberOfLines={2}>
+      <IconWarning color={color} />
+      <Text style={[styles.warningText, { color }]} numberOfLines={2}>
         {text}
       </Text>
     </View>
@@ -92,6 +94,7 @@ const styles = StyleSheet.create({
     color: colors.success,
     fontVariant: ["tabular-nums"],
   },
+  pricePierde: { color: colors.danger },
   warning: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm },
   warningText: { flex: 1, fontSize: fontSize.caption, fontWeight: "600", color: colors.warning },
 });

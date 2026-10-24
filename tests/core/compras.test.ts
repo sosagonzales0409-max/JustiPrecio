@@ -39,7 +39,12 @@ const pastel: RecetaPlan["lineas"] = [
 const renglon = (plan: ReturnType<typeof planDeCompras>, id: string) => {
   const r = plan.renglones.find((x) => x.ingredienteId === id);
   if (!r) throw new Error(`Falta ${id}`);
-  return { necesario: r.necesario.toString(), paquetes: r.paquetes, sobra: r.sobra.toString(), costo: r.costo?.toFixed(2) };
+  return {
+    necesario: r.necesario.toString(),
+    paquetes: r.paquetes,
+    sobra: r.sobra.toString(),
+    costo: r.costo?.toFixed(2),
+  };
 };
 
 describe("planDeCompras (golden, ROADMAP §5.1)", () => {

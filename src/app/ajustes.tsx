@@ -209,9 +209,18 @@ function TarjetaNegocio() {
 // Exportar / importar el archivo de datos (src/db/respaldo.ts) y volver a los
 // datos de antes de la última importación.
 function TarjetaRespaldo({ onDatosCambiados }: { onDatosCambiados: () => Promise<void> }) {
+  const queryClient = useQueryClient();
   const [ocupado, setOcupado] = useState<string | null>(null);
   // Se lee en cada render: es solo revisar si existe un archivo.
   const antes = fechaAntesDeImportar();
+  const { data: estado } = useQuery({ queryKey: queryKeys.backup, queryFn: () => api.getBackupStatus() });
+
+  // Recordatorio de respaldo (D56): exportar o importar cuenta como respaldo.
+  const marcarRespaldo = () =>
+    api
+      .markBackupDone()
+      .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.backup }))
+      .catch((error) => console.error("markBackupDone", error));
 
   const exportar = () => {
     let copia: CopiaExportada;
@@ -226,17 +235,23 @@ function TarjetaRespaldo({ onDatosCambiados }: { onDatosCambiados: () => Promise
       { text: "Cancelar", style: "cancel" },
       {
         text: "Compartir",
+        // No se sabe si de verdad lo envió; se cuenta como respaldo al cerrar el menú.
         onPress: () =>
-          compartirCopia(copia).catch((error) => {
-            console.error("compartirCopia", error);
-            Alert.alert("No se pudo compartir", "Inténtalo de nuevo o usa «Guardar».");
-          }),
+          compartirCopia(copia)
+            .then(marcarRespaldo)
+            .catch((error) => {
+              console.error("compartirCopia", error);
+              Alert.alert("No se pudo compartir", "Inténtalo de nuevo o usa «Guardar».");
+            }),
       },
       {
         text: "Guardar",
         onPress: () =>
           guardarCopia(copia)
-            .then(() => Toast.show("Respaldo guardado"))
+            .then(() => {
+              Toast.show("Respaldo guardado");
+              return marcarRespaldo();
+            })
             .catch((error) => {
               if (cancelado(error)) return;
               console.error("guardarCopia", error);
@@ -285,6 +300,8 @@ function TarjetaRespaldo({ onDatosCambiados }: { onDatosCambiados: () => Promise
               Alert.alert("No se pudo importar", "Tus datos no cambiaron.");
               return;
             }
+            // Los datos ahora son los de un respaldo que ya existe.
+            await marcarRespaldo();
             await onDatosCambiados();
             Toast.show(listo);
           },
@@ -348,6 +365,12 @@ function TarjetaRespaldo({ onDatosCambiados }: { onDatosCambiados: () => Promise
 
   return (
     <View style={styles.card}>
+      {estado && (
+        <>
+          <Text style={styles.respaldoFecha}>{estado.ultimoRespaldo}</Text>
+          <View style={styles.divider} />
+        </>
+      )}
       <Fila texto="Exportar respaldo" onPress={exportar} />
       <View style={styles.divider} />
       <Fila texto="Importar respaldo" onPress={importar} />
@@ -416,6 +439,12 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   rowText: { fontSize: fontSize.body, color: colors.textPrimary },
   divider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
+  respaldoFecha: {
+    fontSize: fontSize.caption,
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+  },
   negocio: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md },
   negocioLogo: { width: 40, height: 40, borderRadius: 20 },
   negocioSinLogo: {

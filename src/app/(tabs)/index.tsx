@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
@@ -11,6 +11,7 @@ import { PrimaryButton } from "@/ui/primary-button";
 import { filterBySearch } from "@/ui/search";
 import { SearchInput } from "@/ui/search-input";
 import { colors, fontSize, spacing } from "@/ui/theme";
+import { WarningCard } from "@/ui/warning-card";
 
 const nuevaReceta = () => router.push("/receta/nueva");
 const verResultado = (id: string) => router.push({ pathname: "/receta/[id]", params: { id } });
@@ -63,6 +64,7 @@ export default function RecetasScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.top}>
+        <AvisoRespaldo />
         <SearchInput value={search} onChangeText={setSearch} placeholder="Buscar receta" />
         <PrimaryButton
           label="Nueva receta"
@@ -84,7 +86,32 @@ export default function RecetasScreen() {
   );
 }
 
+// Recordatorio de respaldo (D56): BACK decide cuándo mostrarlo.
+function AvisoRespaldo() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: queryKeys.backup, queryFn: () => api.getBackupStatus() });
+  const posponer = useMutation({
+    mutationFn: () => api.postponeBackupReminder(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.backup }),
+  });
+  if (!data?.recordar) return null;
+
+  return (
+    <View style={styles.aviso}>
+      <WarningCard
+        title="Respalda tus recetas"
+        message="Si cambias de teléfono, podrías perderlas."
+        actions={[
+          { label: "Respaldar", primary: true, onPress: () => router.push("/ajustes") },
+          { label: "Ahora no", onPress: () => posponer.mutate() },
+        ]}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  aviso: { marginBottom: spacing.md },
   container: { flex: 1 },
   loading: { flex: 1 },
   top: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },

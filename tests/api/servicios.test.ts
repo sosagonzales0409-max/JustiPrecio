@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { ApiClient } from "../../src/api/client";
 import { createLocalApi } from "../../src/api/local/servicios";
@@ -60,8 +60,9 @@ describe("recetas", () => {
   test("BACK rechaza una ganancia fuera de rango", async () => {
     const harina = await nuevoIngrediente();
     const { id } = await api.saveRecipe(borrador([linea(harina.id)]));
-    await expect(api.saveSaleOptions(id, { gananciaPct: 1500, redondear: true })).rejects.toThrow();
-    await expect(api.previewPricing(id, { gananciaPct: -1, redondear: true })).rejects.toThrow();
+    await expect(api.saveSaleOptions(id, { gananciaPct: 1500, redondear: true, precioPropio: null })).rejects.toThrow();
+    await expect(api.previewPricing(id, { gananciaPct: -1, redondear: true, precioPropio: null })).rejects.toThrow();
+    await expect(api.previewPricing(id, { gananciaPct: 100, redondear: true, precioPropio: "0" })).rejects.toThrow();
   });
 
   test("no acepta ingredientes que no existen", async () => {
@@ -97,7 +98,7 @@ describe("recetas", () => {
       notas: "Horno a 180°",
     });
     const { id } = await api.saveRecipe(borradorOriginal);
-    await api.saveSaleOptions(id, { gananciaPct: 150, redondear: false });
+    await api.saveSaleOptions(id, { gananciaPct: 150, redondear: false, precioPropio: null });
     await api.saveRecipeImage(id, { base64: "AAA", ancho: 4, alto: 3 });
 
     const copia = await api.duplicateRecipe(id);
@@ -119,6 +120,125 @@ describe("recetas", () => {
 
     expect((await api.getRecipe(segunda.id))?.nombre).toBe("Pastel (copia 2)");
     await expect(api.duplicateRecipe("no-existe")).rejects.toThrow("ya no existe");
+  });
+});
+
+describe("tu propio precio (D54)", () => {
+  test("se prueba en vivo y el sugerido queda para comparar", async () => {
+    const harina = await nuevoIngrediente();
+    const { id } = await api.saveRecipe(borrador([linea(harina.id)])); // costo $15, sugerido $30
+
+    const p = await api.previewPricing(id, { gananciaPct: 100, redondear: true, precioPropio: "25" });
+    expect(p).toMatchObject({
+      precioPropio: "25.00",
+      precioSugerido: { amount: "30.00" },
+      precioUnitario: { amount: "25.00" },
+      ganancia: { amount: "10.00" },
+      perdida: null,
+    });
+  });
+
+  test("guardado, se usa en Recetas y en Compartir; avisa si pierdes", async () => {
+    const harina = await nuevoIngrediente();
+    const { id } = await api.saveRecipe(borrador([linea(harina.id)])); // costo $15
+    await api.saveSaleOptions(id, { gananciaPct: 100, redondear: true, precioPropio: "12" });
+
+    expect(await api.getPricing(id)).toMatchObject({
+      perdida: { amount: "3.00" },
+      precioUnitario: { amount: "12.00" },
+    });
+    expect((await api.listRecipes())[0]).toMatchObject({ precio: { amount: "12.00" }, pierde: true });
+    expect((await api.getShareCard(id)).precio).toBe((await api.getPricing(id))!.precioUnitario.display);
+
+    // Apagarlo regresa al sugerido con la ganancia que ya tenía.
+    await api.saveSaleOptions(id, { gananciaPct: 100, redondear: true, precioPropio: null });
+    expect((await api.listRecipes())[0]).toMatchObject({ precio: { amount: "30.00" }, pierde: false });
+  });
+
+  test("la copia de una receta conserva tu precio", async () => {
+    const harina = await nuevoIngrediente();
+    const { id } = await api.saveRecipe(borrador([linea(harina.id)]));
+    await api.saveSaleOptions(id, { gananciaPct: 100, redondear: true, precioPropio: "40" });
+
+    const copia = await api.duplicateRecipe(id);
+    expect((await api.getPricing(copia.id))?.precioPropio).toBe("40.00");
+  });
+});
+
+describe("actualizar precios rápido (D55)", () => {
+  test("guarda solo los que cambiaron y marca las recetas una vez", async () => {
+    const harina = await nuevoIngrediente(); // $30
+    const azucar = await nuevoIngrediente({ nombre: "Azúcar", precio: "25" });
+    const leche = await nuevoIngrediente({ nombre: "Leche", presentacionUnidad: "l", precio: "28" });
+    await api.saveRecipe(borrador([linea(harina.id), linea(azucar.id)]));
+    await api.saveRecipe(borrador([linea(azucar.id)], { nombre: "Galletas" }));
+
+    const r = await api.updateIngredientPrices({
+      precios: [
+        { id: harina.id, precio: "35" },
+        { id: azucar.id, precio: "27.50" },
+        { id: leche.id, precio: "28.00" }, // mismo precio escrito distinto: no cuenta
+      ],
+    });
+
+    expect(r).toEqual({ guardados: 2, recetasAfectadas: 2 });
+    const lista = await api.listIngredients();
+    expect(lista.map((i) => [i.nombre, i.precioPaquete?.amount])).toEqual([
+      ["Azúcar", "27.50"],
+      ["Harina", "35.00"],
+      ["Leche", "28.00"],
+    ]);
+    expect((await api.listRecipes()).every((x) => x.precioCambio)).toBe(true);
+  });
+
+  test("sin cambios reales no marca nada; rechaza precios inválidos o ingredientes que no existen", async () => {
+    const harina = await nuevoIngrediente();
+    await api.saveRecipe(borrador([linea(harina.id)]));
+
+    expect(await api.updateIngredientPrices({ precios: [{ id: harina.id, precio: "30" }] })).toEqual({
+      guardados: 0,
+      recetasAfectadas: 0,
+    });
+    expect((await api.listRecipes())[0].precioCambio).toBe(false);
+
+    await expect(api.updateIngredientPrices({ precios: [{ id: harina.id, precio: "0" }] })).rejects.toThrow();
+    await expect(api.updateIngredientPrices({ precios: [] })).rejects.toThrow();
+    await expect(api.updateIngredientPrices({ precios: [{ id: "no-existe", precio: "10" }] })).rejects.toThrow(
+      "ya no existe",
+    );
+  });
+});
+
+describe("recordatorio de respaldo (D56)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  test("avisa a los 30 días con cambios sin respaldar, y deja de avisar al respaldar", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+    expect(await api.getBackupStatus()).toEqual({ ultimoRespaldo: "Aún no haces un respaldo", recordar: false });
+
+    await nuevoIngrediente();
+    vi.setSystemTime(new Date("2026-02-10T12:00:00Z")); // 40 días después
+    expect((await api.getBackupStatus()).recordar).toBe(true);
+
+    await api.markBackupDone();
+    expect(await api.getBackupStatus()).toEqual({ ultimoRespaldo: "Último respaldo: hoy", recordar: false });
+
+    // Pasa el tiempo sin cambios: no hay nada nuevo que respaldar.
+    vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
+    expect((await api.getBackupStatus()).recordar).toBe(false);
+  });
+
+  test("'Ahora no' lo esconde 7 días", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00Z"));
+    await nuevoIngrediente();
+    vi.setSystemTime(new Date("2026-02-10T12:00:00Z"));
+
+    await api.postponeBackupReminder();
+    expect((await api.getBackupStatus()).recordar).toBe(false);
+    vi.setSystemTime(new Date("2026-02-18T12:00:00Z"));
+    expect((await api.getBackupStatus()).recordar).toBe(true);
   });
 });
 

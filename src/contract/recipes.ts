@@ -21,6 +21,7 @@ export interface RecipeListItem {
   precio: Money; // precio de cada pieza (o del entero)
   faltantes: string[]; // nombres de ingredientes sin precio
   precioCambio: boolean; // algún insumo cambió de precio desde la última revisión
+  pierde: boolean; // "tu precio" no cubre el costo (D54)
 }
 
 // Una línea de ingrediente del borrador.

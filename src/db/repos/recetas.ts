@@ -30,6 +30,7 @@ const aReceta = (f: FilaReceta, items: FilaItem[]): Receta => ({
   notas: f.notas,
   gananciaPct: f.gananciaPct,
   redondear: f.redondear,
+  precioPropio: f.precioPropioCentavos === null ? null : aPesos(f.precioPropioCentavos),
   precioCambio: f.precioCambio,
 });
 
@@ -41,6 +42,13 @@ const columnas = (datos: CambioReceta) => ({
   empaqueCentavos: aCentavos(datos.empaque),
   gastosFijosCentavos: aCentavos(datos.gastosFijos),
   notas: datos.notas,
+});
+
+// Columnas que se eligen en Resultado: ganancia, redondeo y "tu precio".
+const opcionesVenta = (opciones: PricingOptions) => ({
+  gananciaPct: opciones.gananciaPct,
+  redondear: opciones.redondear,
+  precioPropioCentavos: opciones.precioPropio === null ? null : aCentavos(opciones.precioPropio),
 });
 
 const filasItems = (recetaId: string, items: RecipeItem[]) =>
@@ -101,8 +109,7 @@ export function recetasRepo(db: Db) {
             createdAt: momento,
             updatedAt: momento,
             ...columnas(datos),
-            gananciaPct: datos.gananciaPct,
-            redondear: datos.redondear,
+            ...opcionesVenta(datos),
           })
           .run();
         tx.insert(recipeItems).values(filasItems(id, datos.items)).run();
@@ -129,7 +136,7 @@ export function recetasRepo(db: Db) {
 
     guardarOpcionesVenta(id: string, opciones: PricingOptions) {
       db.update(recipes)
-        .set({ gananciaPct: opciones.gananciaPct, redondear: opciones.redondear, updatedAt: ahora() })
+        .set({ ...opcionesVenta(opciones), updatedAt: ahora() })
         .where(eq(recipes.id, id))
         .run();
     },

@@ -1,21 +1,42 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, queryKeys } from "@/api";
-import type { PricingOptions } from "@/contract/pricing";
+import { precioPropioSchema, type PricingOptions, type RecipePricing } from "@/contract/pricing";
 import { PhotoHeaderButton, RecipePhoto } from "@/features/photo/recipe-photo";
 import { useFotoReceta } from "@/features/photo/use-foto-receta";
 import { DesgloseCard } from "@/features/pricing/desglose-card";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
 import { EmptyState } from "@/ui/empty-state";
 import { IconChevron, IconShare } from "@/ui/icons";
+import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 import { WarningCard } from "@/ui/warning-card";
+
+// Lo que se mueve en pantalla. "Tu precio" se guarda como texto mientras se escribe.
+interface Prueba {
+  gananciaPct: number;
+  redondear: boolean;
+  usarPropio: boolean;
+  textoPropio: string;
+}
+
+const desdeGuardado = (p: RecipePricing): Prueba => ({
+  gananciaPct: p.gananciaPct,
+  redondear: p.redondear,
+  usarPropio: p.precioPropio !== null,
+  textoPropio: p.precioPropio ?? "",
+});
+
+// "450" y "450.00" son el mismo precio.
+const mismoPrecio = (a: string | null, b: string | null) =>
+  a === null || b === null ? a === b : Number(a) === Number(b);
 
 // Resultado (V5): el precio sugerido de una receta. La ruta /receta/1 trae id = "1".
 export default function ResultadoScreen() {
@@ -35,13 +56,20 @@ export default function ResultadoScreen() {
   }, [revisado, queryClient]);
 
   // Lo que se está probando (null = sin cambios: se usa lo guardado).
-  const [opciones, setOpciones] = useState<PricingOptions | null>(null);
-  const actuales: PricingOptions | null =
-    opciones ?? (guardado.data ? { gananciaPct: guardado.data.gananciaPct, redondear: guardado.data.redondear } : null);
+  const [prueba, setPrueba] = useState<Prueba | null>(null);
+  const actual: Prueba | null = prueba ?? (guardado.data ? desdeGuardado(guardado.data) : null);
+  // Mientras "tu precio" esté vacío o a medias, se calcula con el sugerido y no se puede guardar.
+  const precioValido = !!actual && precioPropioSchema.safeParse(actual.textoPropio).success;
+  const faltaPrecio = !!actual?.usarPropio && !precioValido;
+  const actuales: PricingOptions | null = actual && {
+    gananciaPct: actual.gananciaPct,
+    redondear: actual.redondear,
+    precioPropio: actual.usarPropio && precioValido ? actual.textoPropio.trim() : null,
+  };
 
   // BACK recalcula con las opciones elegidas; mientras llega, se ve el resultado anterior.
   const preview = useQuery({
-    queryKey: queryKeys.preview(id, actuales?.gananciaPct ?? 0, actuales?.redondear ?? true),
+    queryKey: queryKeys.preview(id, actuales),
     queryFn: () => api.previewPricing(id, actuales!),
     enabled: !!actuales,
     placeholderData: keepPreviousData,
@@ -92,7 +120,7 @@ export default function ResultadoScreen() {
   if (guardado.isPending) {
     return <ActivityIndicator style={styles.loading} color={colors.primary} />;
   }
-  if (!guardado.data || !pricing || !actuales) {
+  if (!guardado.data || !pricing || !actual || !actuales) {
     return (
       <>
         <Stack.Screen options={{ title: "Resultado" }} />
@@ -102,7 +130,11 @@ export default function ResultadoScreen() {
   }
 
   const huboCambios =
-    actuales.gananciaPct !== guardado.data.gananciaPct || actuales.redondear !== guardado.data.redondear;
+    faltaPrecio ||
+    actuales.gananciaPct !== guardado.data.gananciaPct ||
+    actuales.redondear !== guardado.data.redondear ||
+    !mismoPrecio(actuales.precioPropio, guardado.data.precioPropio);
+  const cambiar = (cambio: Partial<Prueba>) => setPrueba({ ...actual, ...cambio });
 
   const confirmarEliminar = () => {
     Alert.alert("¿Eliminar receta?", `«${pricing.nombre}» se borrará. Tus ingredientes no se borran.`, [
@@ -137,7 +169,11 @@ export default function ResultadoScreen() {
     <View style={styles.container}>
       <Stack.Screen options={{ title: pricing.nombre, headerRight: () => <PhotoHeaderButton {...fotoReceta} /> }} />
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}>
+      {/* "Tu precio" (D54) es un campo: al enfocarlo, la pantalla sube sobre el teclado (D49). */}
+      <KeyboardAwareScrollView
+        bottomOffset={spacing.lg}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
+        keyboardShouldPersistTaps="handled">
         {!pricing.completo && (
           <WarningCard
             title={`Falta el precio de: ${pricing.faltantes.join(", ")}`}
@@ -149,38 +185,67 @@ export default function ResultadoScreen() {
 
         <View style={styles.hero}>
           <Text style={styles.heroLabel}>
-            {pricing.venderPorPiezas ? "Precio sugerido por pieza" : "Precio sugerido"}
+            {pricing.precioPropio !== null ? "Tu precio" : "Precio sugerido"}
+            {pricing.venderPorPiezas && " por pieza"}
           </Text>
-          <Text style={styles.heroPrice}>{pricing.precioUnitario.display}</Text>
+          <Text style={[styles.heroPrice, pricing.perdida && styles.heroPierde]}>{pricing.precioUnitario.display}</Text>
           {pricing.venderPorPiezas && (
             <Text style={styles.heroSub}>
               {pricing.piezas} piezas = {pricing.precioTotal.display} en total
             </Text>
           )}
-          {pricing.redondeado && <Text style={styles.heroHint}>Redondeado hacia arriba</Text>}
+          {pricing.precioPropio !== null ? (
+            <Text style={styles.heroHint}>Sugerido: {pricing.precioSugerido.display}</Text>
+          ) : (
+            pricing.redondeado && <Text style={styles.heroHint}>Redondeado hacia arriba</Text>
+          )}
         </View>
 
         <PrimaryButton label="Compartir" icon={<IconShare />} onPress={compartir} style={styles.share} />
 
-        <Text style={styles.sectionLabel}>Ganancia sobre tu costo</Text>
-        <GananciaPicker
-          value={actuales.gananciaPct}
-          onChange={(gananciaPct) => setOpciones({ ...actuales, gananciaPct })}
-        />
-
-        <View style={styles.switchRow}>
+        <View style={[styles.switchRow, styles.primerSwitch]}>
           <View style={styles.switchText}>
-            <Text style={styles.switchLabel}>Redondear precio</Text>
-            <Text style={styles.hint}>Sube el precio a un número cerrado para no perder ganancia</Text>
+            <Text style={styles.switchLabel}>Usar tu propio precio</Text>
+            <Text style={styles.hint}>Mira cuánto ganas con el precio al que ya vendes</Text>
           </View>
           <Switch
-            value={actuales.redondear}
-            onValueChange={(redondear) => setOpciones({ ...actuales, redondear })}
+            value={actual.usarPropio}
+            onValueChange={(usarPropio) => cambiar({ usarPropio })}
             trackColor={{ false: colors.chipInactive, true: colors.primary }}
             thumbColor={colors.white}
-            accessibilityLabel="Redondear precio"
+            accessibilityLabel="Usar tu propio precio"
           />
         </View>
+
+        {actual.usarPropio ? (
+          <View style={styles.precioPropio}>
+            <MoneyField
+              label={pricing.venderPorPiezas ? "Tu precio por pieza" : "Tu precio"}
+              value={actual.textoPropio}
+              onChange={(textoPropio) => cambiar({ textoPropio })}
+              error={faltaPrecio && actual.textoPropio.trim() !== "" ? "Precio no válido" : undefined}
+            />
+          </View>
+        ) : (
+          <>
+            <Text style={[styles.sectionLabel, styles.gananciaLabel]}>Ganancia sobre tu costo</Text>
+            <GananciaPicker value={actual.gananciaPct} onChange={(gananciaPct) => cambiar({ gananciaPct })} />
+
+            <View style={styles.switchRow}>
+              <View style={styles.switchText}>
+                <Text style={styles.switchLabel}>Redondear precio</Text>
+                <Text style={styles.hint}>Sube el precio a un número cerrado para no perder ganancia</Text>
+              </View>
+              <Switch
+                value={actual.redondear}
+                onValueChange={(redondear) => cambiar({ redondear })}
+                trackColor={{ false: colors.chipInactive, true: colors.primary }}
+                thumbColor={colors.white}
+                accessibilityLabel="Redondear precio"
+              />
+            </View>
+          </>
+        )}
 
         <DesgloseCard pricing={pricing} />
 
@@ -223,7 +288,7 @@ export default function ResultadoScreen() {
         )}
 
         <View style={styles.actions}>
-          {huboCambios && (
+          {huboCambios && !faltaPrecio && (
             <PrimaryButton
               label={guardar.isPending ? "Guardando…" : "Guardar cambios"}
               onPress={() => !guardar.isPending && guardar.mutate(actuales)}
@@ -245,7 +310,7 @@ export default function ResultadoScreen() {
             onPress={() => !eliminar.isPending && confirmarEliminar()}
           />
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </View>
   );
 }
@@ -264,10 +329,14 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     marginTop: spacing.xs,
   },
+  heroPierde: { color: colors.danger },
   heroSub: { fontSize: fontSize.body, color: colors.textPrimary, marginTop: spacing.xs },
   heroHint: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: spacing.xs },
   sectionLabel: { fontSize: fontSize.label, color: colors.textPrimary, marginBottom: spacing.sm },
   switchRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xl },
+  primerSwitch: { marginTop: 0 },
+  precioPropio: { marginTop: spacing.lg },
+  gananciaLabel: { marginTop: spacing.xl },
   switchText: { flex: 1 },
   switchLabel: { fontSize: fontSize.label, color: colors.textPrimary },
   hint: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: 2 },

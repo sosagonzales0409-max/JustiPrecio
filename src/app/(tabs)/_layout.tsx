@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderIconButton } from "@/ui/header-icon-button";
-import { IconCart, IconIngredients, IconRecipes, IconSettings } from "@/ui/icons";
+import { IconCart, IconIngredients, IconPrices, IconRecipes, IconSettings } from "@/ui/icons";
 import { TabButton } from "@/ui/tab-button";
 import { colors, fontSize, headerIcon, spacing, tabBar } from "@/ui/theme";
 
@@ -62,6 +62,17 @@ export default function TabsLayout() {
         name="ingredientes"
         options={{
           title: "Ingredientes",
+          // Actualizar precios rápido (D55), por ejemplo al volver del súper.
+          headerRight: () => (
+            <View style={{ flexDirection: "row" }}>
+              <HeaderIconButton
+                href="/precios"
+                icon={<IconPrices size={headerIcon.size} />}
+                accessibilityLabel="Actualizar precios"
+              />
+              <BotonAjustes />
+            </View>
+          ),
           tabBarIcon: ({ color }) => <IconIngredients color={color} size={tabBar.iconSize} />,
         }}
       />

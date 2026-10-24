@@ -43,6 +43,20 @@
       "when": 1792872470342,
       "tag": "0005_sin_historial",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1792876759430,
+      "tag": "0006_precio_propio",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1792877419198,
+      "tag": "0007_recordatorio_respaldo",
+      "breakpoints": true
     }
   ]
 }

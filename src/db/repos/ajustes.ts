@@ -70,5 +70,19 @@ export function ajustesRepo(db: Db) {
     guardarPlantilla(plantilla: string) {
       guardarColumnas({ plantillaFicha: plantilla });
     },
+
+    // Fechas ISO del recordatorio de respaldo (D56); null = nunca.
+    obtenerRespaldo(): { ultimo: string | null; pospuestoHasta: string | null } {
+      const f = fila();
+      return { ultimo: f?.ultimoRespaldo ?? null, pospuestoHasta: f?.respaldoPospuestoHasta ?? null };
+    },
+
+    marcarRespaldo(fecha: string) {
+      guardarColumnas({ ultimoRespaldo: fecha, respaldoPospuestoHasta: null });
+    },
+
+    posponerRecordatorio(hasta: string) {
+      guardarColumnas({ respaldoPospuestoHasta: hasta });
+    },
   };
 }

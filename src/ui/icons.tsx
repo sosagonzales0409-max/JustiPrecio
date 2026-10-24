@@ -18,6 +18,7 @@ import {
   Share2,
   ShoppingBasket,
   ShoppingCart,
+  Tags,
   Trash2,
   X,
   type LucideIcon,
@@ -41,6 +42,7 @@ export const IconCheck = makeIcon(Check, { color: colors.white, size: fontSize.l
 export const IconChevron = makeIcon(ChevronRight, { color: colors.textMuted, size: fontSize.itemTitle });
 export const IconSettings = makeIcon(Settings, { color: colors.textPrimary, size: fontSize.label });
 export const IconCart = makeIcon(ShoppingCart, { color: colors.textPrimary, size: fontSize.label });
+export const IconPrices = makeIcon(Tags, { color: colors.textPrimary, size: fontSize.label });
 export const IconClose = makeIcon(X, { color: colors.textSecondary, size: fontSize.itemTitle });
 export const IconSearch = makeIcon(Search, { color: colors.textPrimary, size: fontSize.label });
 export const IconPlus = makeIcon(Plus, { color: colors.textPrimary, size: fontSize.label });

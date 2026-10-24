@@ -6,6 +6,7 @@ import {
   UNIDADES_COMPRA,
   newIngredientSchema,
   updateIngredientSchema,
+  updatePricesSchema,
   type IngredientDetail,
   type IngredientListItem,
   type IngredientMatch,
@@ -22,7 +23,8 @@ import { costearReceta, costoLinea, costoPorUnidadBase, type IngredienteCosteo }
 import { Big } from "@/core/decimal";
 import { formatearCantidad, formatearPesos, formatearPesosPrecisos } from "@/core/formato";
 import { limpiarNombre, nombreDeCopia, normalizarNombre, similitud, UMBRAL_PARECIDO } from "@/core/nombres";
-import { calcularPrecioVenta } from "@/core/precio";
+import { calcularPrecioVenta, gananciaConPrecioPropio } from "@/core/precio";
+import { debeRecordar, diasEntre, haceDias, posponerHasta } from "@/core/recordatorio";
 import { piezasPorKgAplicable, TIPO_UNIDAD, unidadesPermitidas } from "@/core/unidades";
 import type { Repos } from "@/db/repos";
 import type { Imagen, Ingrediente, Receta } from "@/db/repos/tipos";
@@ -110,12 +112,21 @@ export function createLocalApi(repos: Repos): ApiClient {
     const empaqueUnitario = new Big(receta.empaque);
     const gastosFijos = new Big(receta.gastosFijos);
     const costo = costearReceta({ lineas, gastosFijos, empaqueUnitario, piezas: receta.piezas });
-    const precio = calcularPrecioVenta({
+    const sugerido = calcularPrecioVenta({
       costoTotal: costo.costoTotal,
       piezas: receta.piezas,
       gananciaPct: new Big(opciones.gananciaPct),
       redondear: opciones.redondear,
     });
+    // Con "tu precio" (D54) la ganancia sale de ese precio; el sugerido queda para comparar.
+    const precio =
+      opciones.precioPropio === null
+        ? sugerido
+        : gananciaConPrecioPropio({
+            costoTotal: costo.costoTotal,
+            piezas: receta.piezas,
+            precioUnitario: new Big(opciones.precioPropio),
+          });
     return {
       recetaId: receta.id,
       nombre: receta.nombre,
@@ -123,6 +134,7 @@ export function createLocalApi(repos: Repos): ApiClient {
       piezas: receta.piezas,
       gananciaPct: opciones.gananciaPct,
       redondear: opciones.redondear,
+      precioPropio: opciones.precioPropio === null ? null : new Big(opciones.precioPropio).toFixed(2),
       completo: costo.faltantes.length === 0,
       faltantes: costo.faltantes,
       lineas: lineas.map((l, i) => {
@@ -135,11 +147,13 @@ export function createLocalApi(repos: Repos): ApiClient {
       empaque: mxn(costo.empaque),
       costoTotal: mxn(costo.costoTotal),
       compraInicial: mxn(costo.compraInicial),
+      precioSugerido: mxn(sugerido.precioUnitario),
       precioUnitario: mxn(precio.precioUnitario),
       precioTotal: mxn(precio.precioTotal),
       ganancia: mxn(precio.ganancia),
       gananciaPctReal: precio.gananciaPctReal.toFixed(1),
-      redondeado: precio.redondeado,
+      perdida: precio.ganancia.lt(0) ? mxn(precio.ganancia.abs()) : null,
+      redondeado: sugerido.redondeado,
     };
   };
 
@@ -179,6 +193,7 @@ export function createLocalApi(repos: Repos): ApiClient {
           precio: p.precioUnitario,
           faltantes: p.faltantes,
           precioCambio: r.precioCambio,
+          pierde: p.perdida !== null,
         };
       });
     },
@@ -187,7 +202,7 @@ export function createLocalApi(repos: Repos): ApiClient {
       const valido = validarReceta(draft);
       // Una receta nueva toma la ganancia y el redondeo de Ajustes.
       const { gananciaPct, redondear } = ajustes();
-      return repos.recetas.crear({ ...valido, gananciaPct, redondear });
+      return repos.recetas.crear({ ...valido, gananciaPct, redondear, precioPropio: null });
     },
 
     async getRecipe(id) {
@@ -276,6 +291,32 @@ export function createLocalApi(repos: Repos): ApiClient {
 
       const faltantes = lineas.filter((l) => !l.costo).map((l) => l.nombre);
       return { lineas, total: mxn(plan.total), completo: faltantes.length === 0, faltantes };
+    },
+
+    async getBackupStatus() {
+      const respaldo = repos.ajustes.obtenerRespaldo();
+      const datos = repos.actividad.fechas();
+      const fecha = (iso: string | null) => (iso ? new Date(iso) : null);
+      const ahora = new Date();
+      const ultimo = fecha(respaldo.ultimo);
+      return {
+        ultimoRespaldo: ultimo ? `Último respaldo: ${haceDias(diasEntre(ultimo, ahora))}` : "Aún no haces un respaldo",
+        recordar: debeRecordar({
+          ahora,
+          ultimoRespaldo: ultimo,
+          pospuestoHasta: fecha(respaldo.pospuestoHasta),
+          primerDato: fecha(datos.primera),
+          ultimoCambio: fecha(datos.ultima),
+        }),
+      };
+    },
+
+    async markBackupDone() {
+      repos.ajustes.marcarRespaldo(new Date().toISOString());
+    },
+
+    async postponeBackupReminder() {
+      repos.ajustes.posponerRecordatorio(posponerHasta(new Date()).toISOString());
     },
 
     async previewRecipeCost(items) {
@@ -449,6 +490,19 @@ export function createLocalApi(repos: Repos): ApiClient {
         cambioPrecio,
       );
       return { recetasAfectadas };
+    },
+
+    async updateIngredientPrices(data) {
+      const { precios } = updatePricesSchema.parse(data);
+      const actuales = porId(repos.ingredientes.obtenerVarios(precios.map((p) => p.id)));
+      // "45" y "45.00" son el mismo precio: no cuenta como cambio ni marca recetas.
+      const cambios = precios.filter(({ id, precio }) => {
+        const ing = actuales.get(id);
+        if (!ing) throw new Error("Un ingrediente ya no existe");
+        return ing.precio === null || !new Big(precio).eq(ing.precio);
+      });
+      const recetasAfectadas = repos.ingredientes.actualizarPrecios(cambios);
+      return { guardados: cambios.length, recetasAfectadas };
     },
 
     async deleteIngredient(id) {

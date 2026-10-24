@@ -63,6 +63,7 @@ export default function RootLayout() {
           <Stack.Screen name="ajustes" options={{ title: "Ajustes" }} />
           <Stack.Screen name="negocio" options={{ title: "Mi negocio" }} />
           <Stack.Screen name="plan-compras" options={{ title: "Lista del súper" }} />
+          <Stack.Screen name="precios" options={{ title: "Actualizar precios" }} />
         </Stack>
         <View
           pointerEvents="none"

@@ -1,42 +1,52 @@
 // Datos de ejemplo para desarrollo (sección "Desarrollo" de Ajustes, solo en __DEV__).
-// Se guardan con los repositorios, igual que si el usuario los capturara.
-import type { Unidad, UnidadCompra } from "@/contract/ingredients";
-import type { RecipeItem } from "@/contract/recipes";
+// Se guardan con la MISMA API que usan las pantallas: si un ejemplo no cumple
+// una regla de la app (precio obligatorio, unidades permitidas…), falla igual.
+import { createLocalApi } from "@/api/local/servicios";
+import type { NewIngredient, Unidad } from "@/contract/ingredients";
+import type { PricingOptions } from "@/contract/pricing";
+import type { RecipeDraft, RecipeItem } from "@/contract/recipes";
 import { createRepos } from "@/db/repos";
-import type { Db, IngredienteNuevo, RecetaNueva } from "@/db/repos/tipos";
+import type { Db } from "@/db/repos/tipos";
 import { businessLogo, ingredients, recipes, settings } from "@/db/schema";
+import { SUGERIDOS } from "@/seed/sugeridos";
 
 // Cuántas recetas cargar. Más de las 5 de base se generan como variantes,
 // para ver listas y buscador con el máximo esperado (~50).
 export const RECETAS_DE_EJEMPLO = 50;
 
+// Como en el formulario: nombre, paquete y precio. Las piezas por kilo solo
+// llegan si el nombre es de un sugerido (huevo ≈ 16), igual que en la app.
 const ing = (
   nombre: string,
   presentacionCantidad: string,
-  unidadCompra: UnidadCompra,
-  precio: string | null,
-  unidadHabitual: Unidad,
-  piezasPorKg: number | null = null,
-): IngredienteNuevo => ({ nombre, presentacionCantidad, unidadCompra, precio, unidadHabitual, piezasPorKg });
+  presentacionUnidad: NewIngredient["presentacionUnidad"],
+  precio: string,
+): NewIngredient => ({
+  nombre,
+  presentacionCantidad,
+  presentacionUnidad,
+  precio,
+  piezasPorKg: SUGERIDOS.find((s) => s.nombre === nombre)?.piezasPorKg ?? null,
+});
 
-const INGREDIENTES: IngredienteNuevo[] = [
-  ing("Harina de trigo", "1", "kg", "22", "g"),
-  ing("Huevo", "1", "kg", "48", "pza", 16),
-  ing("Azúcar", "1", "kg", null, "g"),
-  ing("Mantequilla", "225", "g", "55", "g"),
-  ing("Leche entera", "1", "l", "28", "taza"),
-  ing("Cocoa", "250", "g", "45", "g"),
-  ing("Chocolate semiamargo", "1", "kg", "207", "g"),
-  ing("Avena", "1", "kg", null, "g"),
-  ing("Leche condensada", "387", "g", "28", "g"),
-  ing("Leche evaporada", "360", "ml", "22.50", "ml"),
-  ing("Queso crema", "190", "g", "21", "g"),
-  ing("Grenetina", "1", "kg", null, "g"),
+const INGREDIENTES: NewIngredient[] = [
+  ing("Harina de trigo", "1", "kg", "22"),
+  ing("Huevo", "1", "kg", "48"),
+  ing("Azúcar", "1", "kg", "30"),
+  ing("Mantequilla", "225", "g", "55"),
+  ing("Leche entera", "1", "l", "28"),
+  ing("Cocoa", "250", "g", "45"),
+  ing("Chocolate semiamargo", "1", "kg", "207"),
+  ing("Avena", "1", "kg", "40"),
+  ing("Leche condensada", "387", "g", "28"),
+  ing("Leche evaporada", "360", "ml", "22.50"),
+  ing("Queso crema", "190", "g", "21"),
+  ing("Grenetina", "100", "g", "38"),
 ];
 
 // Las líneas nombran al ingrediente; el id se resuelve al cargar.
 type Linea = [nombre: string, cantidad: string, unidad: Unidad, paqueteCompleto?: boolean];
-type RecetaBase = Omit<RecetaNueva, "items"> & { items: Linea[] };
+type RecetaBase = Omit<RecipeDraft, "items"> & { items: Linea[]; venta: PricingOptions };
 
 const receta = (
   nombre: string,
@@ -44,7 +54,7 @@ const receta = (
   items: Linea[],
   empaque: string,
   gastosFijos: string,
-  gananciaPct = 100,
+  venta: Partial<PricingOptions> = {},
 ): RecetaBase => ({
   nombre,
   venderPorPiezas: piezas > 1,
@@ -53,8 +63,7 @@ const receta = (
   empaque,
   gastosFijos,
   notas: "",
-  gananciaPct,
-  redondear: true,
+  venta: { gananciaPct: 100, redondear: true, precioPropio: null, ...venta },
 });
 
 const RECETAS: RecetaBase[] = [
@@ -71,7 +80,7 @@ const RECETAS: RecetaBase[] = [
     ],
     "25",
     "20",
-    150,
+    { gananciaPct: 150 },
   ),
   receta(
     "Galletas de avena",
@@ -84,6 +93,8 @@ const RECETAS: RecetaBase[] = [
     ],
     "2",
     "10",
+    // Cuesta ≈$5.64 cada una: con su precio de $5 se ve "Pierdes dinero" (D54).
+    { precioPropio: "5" },
   ),
   receta(
     "Flan napolitano",
@@ -119,7 +130,7 @@ const RECETAS: RecetaBase[] = [
     ],
     "1.50",
     "15",
-    120,
+    { gananciaPct: 120 },
   ),
 ];
 
@@ -138,32 +149,40 @@ export function borrarTodo(db: Db) {
 }
 
 // Reemplaza recetas e ingredientes por los ejemplos. Ajustes no se tocan.
-export function cargarEjemplos(db: Db) {
+export async function cargarEjemplos(db: Db) {
   borrarRecetasEIngredientes(db);
-  const repos = createRepos(db);
+  const api = createLocalApi(createRepos(db));
 
-  const ids = new Map(INGREDIENTES.map((datos) => [datos.nombre, repos.ingredientes.crear(datos).id]));
+  const ids = new Map<string, string>();
+  for (const datos of INGREDIENTES) ids.set(datos.nombre, (await api.saveIngredient(datos)).id);
+  const idDe = (nombre: string) => {
+    const id = ids.get(nombre);
+    if (!id) throw new Error(`Ejemplo sin ingrediente: ${nombre}`);
+    return id;
+  };
   const aItem = ([nombre, cantidad, unidad, paqueteCompleto = false]: Linea): RecipeItem => ({
-    ingredienteId: ids.get(nombre)!,
+    ingredienteId: idDe(nombre),
     cantidad,
     unidad,
     paqueteCompleto,
   });
 
   for (let i = 0; i < RECETAS_DE_EJEMPLO; i++) {
-    const base = RECETAS[i % RECETAS.length];
+    const { venta, ...base } = RECETAS[i % RECETAS.length];
     const vuelta = Math.floor(i / RECETAS.length);
-    repos.recetas.crear({
+    const { id } = await api.saveRecipe({
       ...base,
       nombre: vuelta === 0 ? base.nombre : `${base.nombre} ${vuelta + 1}`,
       items: base.items.map(aItem),
     });
+    await api.saveSaleOptions(id, venta);
   }
 
   // Sube un insumo que solo usa el pastel, para ver el aviso "precio cambió" en Home.
-  repos.ingredientes.actualizar(
-    ids.get("Chocolate semiamargo")!,
-    { nombre: "Chocolate semiamargo", presentacionCantidad: "1", unidadCompra: "kg", precio: "225" },
-    true,
-  );
+  await api.updateIngredient(idDe("Chocolate semiamargo"), {
+    nombre: "Chocolate semiamargo",
+    presentacionCantidad: "1",
+    presentacionUnidad: "kg",
+    precio: "225",
+  });
 }

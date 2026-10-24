@@ -71,6 +71,21 @@ export const updateIngredientSchema = z.object({
 
 export type UpdateIngredient = z.infer<typeof updateIngredientSchema>;
 
+// Actualizar precios rápido (D55) — entrada de api.updateIngredientPrices(datos).
+// Solo el precio del paquete; el paquete se cambia en el detalle.
+export const updatePricesSchema = z.object({
+  precios: z
+    .array(z.object({ id: z.string().min(1), precio: requiredMoney("Escribe el precio del paquete") }))
+    .min(1, "No hay precios que guardar"),
+});
+
+export type UpdatePrices = z.infer<typeof updatePricesSchema>;
+
+export interface UpdatePricesResult {
+  guardados: number; // precios que sí cambiaron
+  recetasAfectadas: number; // recetas distintas marcadas con "precio cambió"
+}
+
 // Un ingrediente sugerido (semilla, sin precio) — api.listSuggestedIngredients().
 export interface SuggestedIngredient {
   nombre: string;

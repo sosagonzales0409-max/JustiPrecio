@@ -1,6 +1,7 @@
 // La "ventanilla" (ROADMAP §7): lo único que las pantallas conocen para pedir
 // o guardar datos. En v1 la atiende el adaptador local (src/api/local/servicios.ts,
 // sobre SQLite); en v2, uno por HTTP. Las pantallas no cambian.
+import type { BackupStatus } from "@/contract/backup";
 import type {
   IngredientDetail,
   IngredientListItem,
@@ -8,6 +9,8 @@ import type {
   NewIngredient,
   SuggestedIngredient,
   UpdateIngredient,
+  UpdatePrices,
+  UpdatePricesResult,
 } from "@/contract/ingredients";
 import type { PricingOptions, RecipePricing } from "@/contract/pricing";
 import type { PurchasePlan, PurchasePlanRequest } from "@/contract/purchase";
@@ -29,6 +32,13 @@ export interface ApiClient {
 
   // Plan de compras (V12): qué comprar para hacer una o varias recetas.
   getPurchasePlan(entrada: PurchasePlanRequest): Promise<PurchasePlan>;
+
+  // Recordatorio de respaldo (D56)
+  getBackupStatus(): Promise<BackupStatus>;
+  // Se llama al exportar o importar un respaldo.
+  markBackupDone(): Promise<void>;
+  // "Ahora no": esconde el aviso unos días.
+  postponeBackupReminder(): Promise<void>;
   // Costo en vivo de las líneas mientras se captura (sin guardar).
   previewRecipeCost(items: RecipeItem[]): Promise<RecipeCostPreview>;
 
@@ -55,6 +65,8 @@ export interface ApiClient {
   // Si cambian el precio o el paquete, marca las recetas que lo usan con
   // "precio de insumo cambió" y devuelve cuántas son.
   updateIngredient(id: string, data: UpdateIngredient): Promise<{ recetasAfectadas: number }>;
+  // Actualizar precios rápido (D55): varios precios a la vez; solo guarda los que cambiaron.
+  updateIngredientPrices(data: UpdatePrices): Promise<UpdatePricesResult>;
   // Falla si alguna receta lo usa.
   deleteIngredient(id: string): Promise<void>;
 

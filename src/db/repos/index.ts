@@ -1,4 +1,5 @@
 // Todos los repositorios sobre una misma conexión.
+import { actividadRepo } from "./actividad";
 import { ajustesRepo } from "./ajustes";
 import { imagenesRepo } from "./imagenes";
 import { ingredientesRepo } from "./ingredientes";
@@ -13,6 +14,7 @@ export function createRepos(db: Db) {
     imagenes: imagenesRepo(db),
     ajustes: ajustesRepo(db),
     logo: logoRepo(db),
+    actividad: actividadRepo(db),
   };
 }
 

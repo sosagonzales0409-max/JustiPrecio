@@ -29,6 +29,9 @@ export const settings = sqliteTable("settings", {
   gananciaDefaultPct: integer("ganancia_default_pct").notNull().default(100),
   redondear: integer("redondear", { mode: "boolean" }).notNull().default(true),
   gastosFijosCentavos: integer("gastos_fijos_centavos").notNull().default(0),
+  // Recordatorio de respaldo (D56): cuándo se hizo el último y hasta cuándo se pospuso el aviso.
+  ultimoRespaldo: text("ultimo_respaldo"),
+  respaldoPospuestoHasta: text("respaldo_pospuesto_hasta"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -60,6 +63,8 @@ export const recipes = sqliteTable(
     gastosFijosCentavos: integer("gastos_fijos_centavos").notNull().default(0),
     gananciaPct: integer("ganancia_pct").notNull(),
     redondear: integer("redondear", { mode: "boolean" }).notNull(),
+    // "Tu precio" por pieza (o del entero); null = usa el sugerido (D54).
+    precioPropioCentavos: integer("precio_propio_centavos"),
     // true: un insumo cambió de precio y aún no se ve el Resultado (aviso en Home).
     precioCambio: integer("precio_cambio", { mode: "boolean" }).notNull().default(false),
   },

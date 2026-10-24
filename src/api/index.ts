@@ -25,6 +25,8 @@ export const desarrollo = {
 // Claves de caché de TanStack Query: cada pantalla pide lo suyo (R2).
 export const queryKeys = {
   recipes: ["recipes"] as const,
+  // Dentro de "recipes": cada cambio en las recetas lo vuelve a revisar.
+  backup: ["recipes", "backup"] as const,
   recipe: (id: string) => ["recipes", "detail", id] as const,
   recipeCost: (items: unknown) => ["recipes", "cost-preview", items] as const,
   pricing: (id: string) => ["pricing", id] as const,
@@ -32,8 +34,7 @@ export const queryKeys = {
   shareCard: (id: string) => ["pricing", id, "share"] as const,
   // Fuera de "recipes": la foto pesa y no cambia cuando cambia la lista.
   recipeImage: (id: string) => ["recipe-image", id] as const,
-  preview: (id: string, gananciaPct: number, redondear: boolean) =>
-    ["pricing", id, "preview", gananciaPct, redondear] as const,
+  preview: (id: string, opciones: unknown) => ["pricing", id, "preview", opciones] as const,
   // Dentro de "pricing": si cambia un precio o una receta, el plan se vuelve a pedir.
   purchasePlan: (recetas: unknown) => ["pricing", "purchase-plan", recetas] as const,
   ingredients: ["ingredients"] as const,

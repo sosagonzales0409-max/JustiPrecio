@@ -86,6 +86,27 @@ export function ingredientesRepo(db: Db) {
       });
     },
 
+    // Varios precios a la vez (D55), en una transacción. Marca el aviso en las
+    // recetas que usan alguno y devuelve cuántas recetas distintas se marcaron.
+    actualizarPrecios(cambios: { id: string; precio: string }[]): number {
+      if (cambios.length === 0) return 0;
+      return db.transaction((tx) => {
+        const momento = ahora();
+        for (const { id, precio } of cambios) {
+          tx.update(ingredients)
+            .set({ precioCompraCentavos: aCentavos(precio), updatedAt: momento })
+            .where(eq(ingredients.id, id))
+            .run();
+        }
+        const ids = cambios.map((c) => c.id);
+        const usan = tx
+          .select({ id: recipeItems.recipeId })
+          .from(recipeItems)
+          .where(inArray(recipeItems.ingredientId, ids));
+        return tx.update(recipes).set({ precioCambio: true }).where(inArray(recipes.id, usan)).run().changes;
+      });
+    },
+
     borrar(id: string) {
       db.delete(ingredients).where(eq(ingredients.id, id)).run();
     },

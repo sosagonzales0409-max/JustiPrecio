@@ -17,12 +17,19 @@ export function DesgloseCard({ pricing }: { pricing: RecipePricing }) {
       <View style={styles.divider} />
       <Fila label="Costo total" value={pricing.costoTotal.display} bold />
       {venderPorPiezas && <Fila label={`Precio total (${piezas} piezas)`} value={pricing.precioTotal.display} bold />}
-      <View style={styles.ganancia}>
-        <Text style={styles.gananciaLabel}>Tu ganancia</Text>
-        <Text style={styles.gananciaValue}>
-          +{pricing.ganancia.display} ({pricing.gananciaPctReal}%)
-        </Text>
-      </View>
+      {pricing.perdida ? (
+        <View style={styles.ganancia}>
+          <Text style={[styles.gananciaLabel, styles.pierde]}>⚠ Pierdes</Text>
+          <Text style={[styles.gananciaValue, styles.pierde]}>{pricing.perdida.display}</Text>
+        </View>
+      ) : (
+        <View style={styles.ganancia}>
+          <Text style={styles.gananciaLabel}>Tu ganancia</Text>
+          <Text style={styles.gananciaValue}>
+            +{pricing.ganancia.display} ({pricing.gananciaPctReal}%)
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -70,4 +77,5 @@ const styles = StyleSheet.create({
     color: colors.success,
     fontVariant: ["tabular-nums"],
   },
+  pierde: { color: colors.danger },
 });
