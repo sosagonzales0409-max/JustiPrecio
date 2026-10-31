@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ApiClient } from "../../src/api/client";
 import { createLocalApi } from "../../src/api/local/servicios";
 import type { NewIngredient } from "../../src/contract/ingredients";
-import type { RecipeDraft } from "../../src/contract/recipes";
+import { FREE_RECIPE_LIMIT, RecipeLimitError, type RecipeDraft } from "../../src/contract/recipes";
 import { createRepos } from "../../src/db/repos";
 import type { Db } from "../../src/db/repos/tipos";
 import { dbDePrueba } from "../db/db-de-prueba";
@@ -120,6 +120,33 @@ describe("recetas", () => {
 
     expect((await api.getRecipe(segunda.id))?.nombre).toBe("Pastel (copia 2)");
     await expect(api.duplicateRecipe("no-existe")).rejects.toThrow("ya no existe");
+  });
+});
+
+describe("límite de recetas sin Pro (D59)", () => {
+  let isPro: boolean;
+
+  beforeEach(async () => {
+    isPro = false;
+    api = createLocalApi(createRepos(db), { isPro: () => isPro });
+    const harina = await nuevoIngrediente();
+    for (let i = 0; i < FREE_RECIPE_LIMIT; i++) {
+      await api.saveRecipe(borrador([linea(harina.id)], { nombre: `Receta ${i}` }));
+    }
+  });
+
+  test("sin Pro no se crea ni se duplica la receta 11", async () => {
+    const [primera] = await api.listRecipes();
+    await expect(api.saveRecipe(borrador([]))).rejects.toThrow(RecipeLimitError);
+    await expect(api.duplicateRecipe(primera.id)).rejects.toThrow(RecipeLimitError);
+    expect(await api.listRecipes()).toHaveLength(FREE_RECIPE_LIMIT);
+  });
+
+  test("con Pro no hay límite", async () => {
+    isPro = true;
+    const [primera] = await api.listRecipes();
+    await api.duplicateRecipe(primera.id);
+    expect(await api.listRecipes()).toHaveLength(FREE_RECIPE_LIMIT + 1);
   });
 });
 
@@ -346,7 +373,7 @@ describe("foto y compartir", () => {
 
     // $15 de costo / 2 piezas = $7.50; +100 % = $15 por pieza.
     expect(await api.getShareCard(id)).toEqual({
-      plantilla: "vitrina",
+      plantilla: "fiesta",
       nombre: "Pastel",
       precio: (await api.getPricing(id))!.precioUnitario.display,
       detalle: "por pieza",

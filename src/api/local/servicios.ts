@@ -14,7 +14,14 @@ import {
 } from "@/contract/ingredients";
 import { pricingOptionsSchema, type PricingOptions, type RecipePricing } from "@/contract/pricing";
 import { purchasePlanRequestSchema, type PurchaseLine } from "@/contract/purchase";
-import { recipeDraftSchema, recipeItemSchema, type Money, type RecipeDraft } from "@/contract/recipes";
+import {
+  FREE_RECIPE_LIMIT,
+  RecipeLimitError,
+  recipeDraftSchema,
+  recipeItemSchema,
+  type Money,
+  type RecipeDraft,
+} from "@/contract/recipes";
 import { businessSchema, type Business } from "@/contract/business";
 import { settingsSchema, type Settings } from "@/contract/settings";
 import { newImageSchema, PLANTILLAS_FICHA, plantillaFichaSchema, type StoredImage } from "@/contract/share";
@@ -65,7 +72,17 @@ const costoPorPieza = (ing: Ingrediente) => {
 
 const porId = (ingredientes: Ingrediente[]) => new Map(ingredientes.map((i) => [i.id, i]));
 
-export function createLocalApi(repos: Repos): ApiClient {
+type LocalApiOptions = {
+  // ¿Tiene Pro? Sin esta opción no hay límite de recetas (ejemplos, pruebas).
+  isPro?: () => boolean;
+};
+
+export function createLocalApi(repos: Repos, { isPro = () => true }: LocalApiOptions = {}): ApiClient {
+  // Crear o duplicar sin Pro: hasta FREE_RECIPE_LIMIT recetas.
+  const checkRecipeLimit = () => {
+    if (!isPro() && repos.recetas.listar().length >= FREE_RECIPE_LIMIT) throw new RecipeLimitError();
+  };
+
   // Solo los ingredientes que usan estas líneas (no todo el catálogo).
   const ingredientesDe = (items: { ingredienteId: string }[]) =>
     porId(repos.ingredientes.obtenerVarios([...new Set(items.map((it) => it.ingredienteId))]));
@@ -199,6 +216,7 @@ export function createLocalApi(repos: Repos): ApiClient {
     },
 
     async saveRecipe(draft) {
+      checkRecipeLimit();
       const valido = validarReceta(draft);
       // Una receta nueva toma la ganancia y el redondeo de Ajustes.
       const { gananciaPct, redondear } = ajustes();
@@ -243,6 +261,7 @@ export function createLocalApi(repos: Repos): ApiClient {
     async duplicateRecipe(id) {
       const original = repos.recetas.obtener(id);
       if (!original) throw new Error("La receta ya no existe");
+      checkRecipeLimit();
       const nombres = repos.recetas.listar().map((r) => r.nombre);
       // La foto vive en otra tabla y no se copia; el aviso "precio cambió" tampoco.
       return repos.recetas.crear({ ...original, nombre: nombreDeCopia(original.nombre, nombres) });

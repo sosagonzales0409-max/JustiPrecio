@@ -6,7 +6,6 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-nativ
 import { api, queryKeys } from "@/api";
 import { IngredientCard } from "@/features/ingredients/ingredient-card";
 import { IngredientPicker } from "@/features/recipes/form/ingredient-picker";
-import { Chip } from "@/ui/chip";
 import { EmptyState } from "@/ui/empty-state";
 import { IconIngredients, IconPlus } from "@/ui/icons";
 import { PrimaryButton } from "@/ui/primary-button";
@@ -15,14 +14,11 @@ import { SearchInput } from "@/ui/search-input";
 import { colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
-type Filtro = "todos" | "sinPrecio";
-
 const verDetalle = (id: string) => router.push({ pathname: "/ingrediente/[id]", params: { id } });
 
-// Ingredientes (V6): catálogo con buscador y filtro "Sin precio".
+// Ingredientes (V6): catálogo con buscador.
 export default function IngredientesScreen() {
   const [search, setSearch] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
   const [creando, setCreando] = useState(false);
 
   const {
@@ -77,23 +73,13 @@ export default function IngredientesScreen() {
     );
   }
 
-  const sinPrecio = ingredientes.filter((i) => !i.precioPaquete);
-  const base = filtro === "sinPrecio" ? sinPrecio : ingredientes;
-  const visibles = filterBySearch(base, search, (i) => i.nombre);
+  const visibles = filterBySearch(ingredientes, search, (i) => i.nombre);
 
   return (
     <View style={styles.container}>
       <View style={styles.top}>
         <SearchInput value={search} onChangeText={setSearch} placeholder="Buscar ingrediente" />
         <View style={styles.newButton}>{botonCrear}</View>
-        <View style={styles.filters}>
-          <Chip label="Todos" selected={filtro === "todos"} onPress={() => setFiltro("todos")} />
-          <Chip
-            label={`Sin precio (${sinPrecio.length})`}
-            selected={filtro === "sinPrecio"}
-            onPress={() => setFiltro("sinPrecio")}
-          />
-        </View>
       </View>
 
       <FlatList
@@ -102,11 +88,7 @@ export default function IngredientesScreen() {
         renderItem={({ item }) => <IngredientCard ingredient={item} onPress={() => verDetalle(item.id)} />}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.list}
-        ListEmptyComponent={
-          <Text style={styles.noResults}>
-            {filtro === "sinPrecio" && !search ? "Todos tus ingredientes tienen precio" : "Sin resultados"}
-          </Text>
-        }
+        ListEmptyComponent={<Text style={styles.noResults}>Sin resultados</Text>}
       />
       {picker}
     </View>
@@ -118,7 +100,6 @@ const styles = StyleSheet.create({
   loading: { flex: 1 },
   top: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
   newButton: { marginTop: spacing.md },
-  filters: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.md },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   noResults: {
     fontSize: fontSize.body,

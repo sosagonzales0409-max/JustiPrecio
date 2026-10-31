@@ -9,8 +9,17 @@ import { FichaFiesta } from "./fiesta";
 import type { FichaProps } from "./tipos";
 import { FichaVitrina } from "./vitrina";
 
-export const PLANTILLAS: Record<PlantillaFicha, { nombre: string; Ficha: ComponentType<FichaProps> }> = {
-  vitrina: { nombre: "Vitrina", Ficha: FichaVitrina },
-  fiesta: { nombre: "Fiesta", Ficha: FichaFiesta },
-  etiqueta: { nombre: "Etiqueta", Ficha: FichaEtiqueta },
+type Plantilla = {
+  nombre: string;
+  Ficha: ComponentType<FichaProps>;
+  isPro: boolean; // sin Pro lleva candado (D61)
 };
+
+export const PLANTILLAS: Record<PlantillaFicha, Plantilla> = {
+  vitrina: { nombre: "Vitrina", Ficha: FichaVitrina, isPro: true },
+  fiesta: { nombre: "Fiesta", Ficha: FichaFiesta, isPro: false },
+  etiqueta: { nombre: "Etiqueta", Ficha: FichaEtiqueta, isPro: true },
+};
+
+// La que se usa sin Pro.
+export const PLANTILLA_GRATIS: PlantillaFicha = "fiesta";

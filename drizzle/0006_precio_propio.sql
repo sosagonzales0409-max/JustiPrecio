@@ -1,1 +1,0 @@
-ALTER TABLE `recipes` ADD `precio_propio_centavos` integer;

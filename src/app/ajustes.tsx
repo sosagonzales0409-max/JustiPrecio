@@ -27,7 +27,11 @@ import {
   type CopiaRevisada,
 } from "@/db/respaldo";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
+import { devProOverride } from "@/features/suscripcion/revenuecat";
+import { usePro } from "@/features/suscripcion/use-pro";
+import { Chip } from "@/ui/chip";
 import { IconAddPhoto, IconChevron } from "@/ui/icons";
+import { ListRow } from "@/ui/list-row";
 import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
 import { colors, fontSize, radius, spacing } from "@/ui/theme";
@@ -86,6 +90,9 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
       bottomOffset={spacing.lg}
       contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
       keyboardShouldPersistTaps="handled">
+      <Seccion titulo="Tu suscripción" />
+      <TarjetaSuscripcion />
+
       <Seccion titulo="Mi negocio" />
       <TarjetaNegocio />
 
@@ -142,8 +149,8 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
         <>
           <Seccion titulo="Desarrollo (no sale en la app publicada)" />
           <View style={styles.card}>
-            <Fila
-              texto="Cargar ejemplos"
+            <ListRow
+              label="Cargar ejemplos"
               onPress={() =>
                 confirmar("¿Cargar ejemplos?", "Se reemplazan tus recetas e ingredientes.", "Cargar", async () => {
                   await desarrollo.cargarEjemplos();
@@ -152,8 +159,8 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
               }
             />
             <View style={styles.divider} />
-            <Fila
-              texto="Borrar todo"
+            <ListRow
+              label="Borrar todo"
               onPress={() =>
                 confirmar("¿Borrar todo?", "La app queda como recién instalada.", "Borrar", async () => {
                   await desarrollo.borrarTodo();
@@ -162,6 +169,8 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
                 })
               }
             />
+            <View style={styles.divider} />
+            <DevProSelector />
           </View>
         </>
       )}
@@ -371,15 +380,55 @@ function TarjetaRespaldo({ onDatosCambiados }: { onDatosCambiados: () => Promise
           <View style={styles.divider} />
         </>
       )}
-      <Fila texto="Exportar respaldo" onPress={exportar} />
+      <ListRow label="Exportar respaldo" onPress={exportar} />
       <View style={styles.divider} />
-      <Fila texto="Importar respaldo" onPress={importar} />
+      <ListRow label="Importar respaldo" onPress={importar} />
       {antes && (
         <>
           <View style={styles.divider} />
-          <Fila texto={`Volver a tus datos del ${fechaCorta(antes)}`} onPress={volver} />
+          <ListRow label={`Volver a tus datos del ${fechaCorta(antes)}`} onPress={volver} />
         </>
       )}
+    </View>
+  );
+}
+
+// Fila que lleva a "Tu suscripción": muestra el plan actual.
+function TarjetaSuscripcion() {
+  const { isPro, isLoading } = usePro();
+  return (
+    <View style={styles.card}>
+      <ListRow
+        label={isLoading ? "Revisando…" : isPro ? "JustiPrecio Pro" : "Plan gratis"}
+        onPress={() => router.push("/suscripcion")}
+      />
+    </View>
+  );
+}
+
+// Solo desarrollo: probar los candados como Pro o gratis sin comprar.
+const DEV_PRO_OPTIONS: { label: string; value: boolean | null }[] = [
+  { label: "Real", value: null },
+  { label: "Pro", value: true },
+  { label: "Gratis", value: false },
+];
+
+function DevProSelector() {
+  const { isPro } = usePro(); // vuelve a dibujar al cambiar
+  const override = devProOverride.get();
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowText}>{isPro ? "Pro" : "Gratis"}</Text>
+      <View style={styles.chips}>
+        {DEV_PRO_OPTIONS.map((option) => (
+          <Chip
+            key={option.label}
+            label={option.label}
+            selected={override === option.value}
+            onPress={() => devProOverride.set(option.value)}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -394,18 +443,6 @@ const fechaCorta = (fecha: Date) =>
 // Título de sección: chico, en mayúsculas y gris.
 function Seccion({ titulo }: { titulo: string }) {
   return <Text style={styles.section}>{titulo}</Text>;
-}
-
-function Fila({ texto, onPress }: { texto: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-      <Text style={styles.rowText}>{texto}</Text>
-      <IconChevron />
-    </Pressable>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -437,6 +474,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   pressed: { opacity: 0.6 },
+  chips: { flexDirection: "row", gap: spacing.xs },
   rowText: { fontSize: fontSize.body, color: colors.textPrimary },
   divider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
   respaldoFecha: {

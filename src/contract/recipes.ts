@@ -5,6 +5,18 @@ import { z } from "zod";
 import { optionalMoney, positiveDecimal } from "./common";
 import { UNIDADES } from "./ingredients";
 
+// Sin Pro se pueden tener hasta 10 recetas (D59). Importar un respaldo con más
+// sí se permite; lo que no se puede es crear o duplicar.
+export const FREE_RECIPE_LIMIT = 10;
+
+// api.saveRecipe() y api.duplicateRecipe() lo lanzan al pasar el límite.
+export class RecipeLimitError extends Error {
+  constructor() {
+    super(`Llegaste a ${FREE_RECIPE_LIMIT} recetas. Hazte Pro para tener más.`);
+    this.name = "RecipeLimitError";
+  }
+}
+
 export interface Money {
   amount: string; // decimal como string, ej. "560.00"
   currency: "MXN";

@@ -3,12 +3,15 @@
 import { db } from "@/db/client";
 import { createRepos } from "@/db/repos";
 import { borrarAntesDeImportar } from "@/db/respaldo";
+import { proStatusStore } from "@/features/suscripcion/revenuecat";
 import { borrarTodo, cargarEjemplos } from "@/seed/ejemplos";
 
 import type { ApiClient } from "./client";
 import { createLocalApi } from "./local/servicios";
 
-export const api: ApiClient = createLocalApi(createRepos(db));
+export const api: ApiClient = createLocalApi(createRepos(db), {
+  isPro: () => proStatusStore.getSnapshot().isPro,
+});
 
 // Solo para la sección "Desarrollo" de Ajustes (__DEV__). No es parte de
 // ApiClient: en la app publicada no existe.

@@ -20,8 +20,9 @@ export interface StoredImage {
   alto: number;
 }
 
-// Diseños de la ficha. El primero es el de siempre hasta que se elija otro.
-export const PLANTILLAS_FICHA = ["vitrina", "fiesta", "etiqueta"] as const;
+// Diseños de la ficha. El primero es el de siempre hasta que se elija otro
+// (Fiesta: la gratis; también es el orden de los chips en Compartir).
+export const PLANTILLAS_FICHA = ["fiesta", "vitrina", "etiqueta"] as const;
 export type PlantillaFicha = (typeof PLANTILLAS_FICHA)[number];
 export const plantillaFichaSchema = z.enum(PLANTILLAS_FICHA);
 

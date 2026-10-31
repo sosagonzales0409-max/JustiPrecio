@@ -7,10 +7,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, queryKeys } from "@/api";
 import { precioPropioSchema, type PricingOptions, type RecipePricing } from "@/contract/pricing";
+import { RecipeLimitError } from "@/contract/recipes";
 import { PhotoHeaderButton, RecipePhoto } from "@/features/photo/recipe-photo";
 import { useFotoReceta } from "@/features/photo/use-foto-receta";
 import { DesgloseCard } from "@/features/pricing/desglose-card";
 import { GananciaPicker } from "@/features/pricing/ganancia-picker";
+import { showRecipeLimit } from "@/features/suscripcion/paywall";
 import { EmptyState } from "@/ui/empty-state";
 import { IconChevron, IconShare } from "@/ui/icons";
 import { MoneyField } from "@/ui/money-field";
@@ -112,7 +114,10 @@ export default function ResultadoScreen() {
       router.replace({ pathname: "/receta/[id]", params: { id: copia } });
       router.push({ pathname: "/receta/editar/[id]", params: { id: copia } });
     },
-    onError: (error) => Toast.show(error.message, "error"),
+    onError: (error) => {
+      if (error instanceof RecipeLimitError) showRecipeLimit(() => duplicar.mutate());
+      else Toast.show(error.message, "error");
+    },
   });
 
   const pricing = preview.data ?? guardado.data;

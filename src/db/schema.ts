@@ -24,7 +24,7 @@ export const settings = sqliteTable("settings", {
   redesSociales: text("redes_sociales").notNull().default(""),
   zonaEntrega: text("zona_entrega").notNull().default(""),
   horario: text("horario").notNull().default(""),
-  plantillaFicha: text("plantilla_ficha").notNull().default("vitrina"), // diseño de la ficha de Compartir
+  plantillaFicha: text("plantilla_ficha").notNull().default("fiesta"), // diseño de la ficha de Compartir
   moneda: text("moneda").notNull().default("MXN"),
   gananciaDefaultPct: integer("ganancia_default_pct").notNull().default(100),
   redondear: integer("redondear", { mode: "boolean" }).notNull().default(true),

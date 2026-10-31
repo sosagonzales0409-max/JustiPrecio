@@ -19,7 +19,6 @@ export const colors = {
   card: "#FFFFFF",
   border: "#EEEEEE",
   chipInactive: "#E5E5E5",
-  tabActive: "#CDFEF9",
   statusBar: "green",
   textPrimary: "#1A1A1A",
   textSecondary: "#7A7C80",
@@ -90,8 +89,10 @@ export const headerIcon = {
   size: 28,
 };
 
-// Barra de pestañas (sin contar el espacio de la barra de navegación del sistema).
+// Barra de pestañas (sin contar el espacio de la barra de navegación del
+// sistema). La pestaña activa solo cambia el color del ícono y el texto.
 export const tabBar = {
-  height: 70,
-  iconSize: 30,
+  height: 64,
+  iconSize: 24,
+  labelSize: 12,
 };

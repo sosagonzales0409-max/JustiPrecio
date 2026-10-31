@@ -1,79 +1,50 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3fc3cbc5-8afc-40eb-a144-aa046d6f7ae2",
+  "id": "8737821e-8468-4942-8608-e4cdd4c7a96b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
-    "ingredient_price_history": {
-      "name": "ingredient_price_history",
+    "business_logo": {
+      "name": "business_logo",
       "columns": {
         "id": {
           "name": "id",
-          "type": "text",
+          "type": "integer",
           "primaryKey": true,
           "notNull": true,
           "autoincrement": false
         },
-        "ingredient_id": {
-          "name": "ingredient_id",
+        "imagen_base64": {
+          "name": "imagen_base64",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "precio_compra_centavos": {
-          "name": "precio_compra_centavos",
+        "ancho": {
+          "name": "ancho",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "cantidad_presentacion": {
-          "name": "cantidad_presentacion",
-          "type": "text",
+        "alto": {
+          "name": "alto",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "unidad_compra": {
-          "name": "unidad_compra",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "vigente_desde": {
-          "name": "vigente_desde",
+        "updated_at": {
+          "name": "updated_at",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         }
       },
-      "indexes": {
-        "ingredient_price_history_ingredient_idx": {
-          "name": "ingredient_price_history_ingredient_idx",
-          "columns": [
-            "ingredient_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "ingredient_price_history_ingredient_id_ingredients_id_fk": {
-          "name": "ingredient_price_history_ingredient_id_ingredients_id_fk",
-          "tableFrom": "ingredient_price_history",
-          "tableTo": "ingredients",
-          "columnsFrom": [
-            "ingredient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -159,18 +130,39 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "meta": {
-      "name": "meta",
+    "recipe_images": {
+      "name": "recipe_images",
       "columns": {
-        "clave": {
-          "name": "clave",
+        "recipe_id": {
+          "name": "recipe_id",
           "type": "text",
           "primaryKey": true,
           "notNull": true,
           "autoincrement": false
         },
-        "valor": {
-          "name": "valor",
+        "imagen_base64": {
+          "name": "imagen_base64",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ancho": {
+          "name": "ancho",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "alto": {
+          "name": "alto",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updated_at": {
+          "name": "updated_at",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -178,7 +170,21 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "recipe_images_recipe_id_recipes_id_fk": {
+          "name": "recipe_images_recipe_id_recipes_id_fk",
+          "tableFrom": "recipe_images",
+          "tableTo": "recipes",
+          "columnsFrom": [
+            "recipe_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -279,87 +285,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "recipe_price_snapshots": {
-      "name": "recipe_price_snapshots",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "recipe_id": {
-          "name": "recipe_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "costo_total_centavos": {
-          "name": "costo_total_centavos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "precio_sugerido_centavos": {
-          "name": "precio_sugerido_centavos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "parametros_json": {
-          "name": "parametros_json",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "engine_version": {
-          "name": "engine_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "creado_en": {
-          "name": "creado_en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "recipe_price_snapshots_recipe_idx": {
-          "name": "recipe_price_snapshots_recipe_idx",
-          "columns": [
-            "recipe_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "recipe_price_snapshots_recipe_id_recipes_id_fk": {
-          "name": "recipe_price_snapshots_recipe_id_recipes_id_fk",
-          "tableFrom": "recipe_price_snapshots",
-          "tableTo": "recipes",
-          "columnsFrom": [
-            "recipe_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
     "recipes": {
       "name": "recipes",
       "columns": {
@@ -445,6 +370,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "precio_propio_centavos": {
+          "name": "precio_propio_centavos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "precio_cambio": {
           "name": "precio_cambio",
           "type": "integer",
@@ -494,6 +426,38 @@
           "autoincrement": false,
           "default": "''"
         },
+        "redes_sociales": {
+          "name": "redes_sociales",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "zona_entrega": {
+          "name": "zona_entrega",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "horario": {
+          "name": "horario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "plantilla_ficha": {
+          "name": "plantilla_ficha",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'fiesta'"
+        },
         "moneda": {
           "name": "moneda",
           "type": "text",
@@ -525,6 +489,20 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "ultimo_respaldo": {
+          "name": "ultimo_respaldo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "respaldo_pospuesto_hasta": {
+          "name": "respaldo_pospuesto_hasta",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "updated_at": {
           "name": "updated_at",

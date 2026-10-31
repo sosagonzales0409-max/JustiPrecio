@@ -1,14 +1,11 @@
-CREATE TABLE `ingredient_price_history` (
-	`id` text PRIMARY KEY NOT NULL,
-	`ingredient_id` text NOT NULL,
-	`precio_compra_centavos` integer NOT NULL,
-	`cantidad_presentacion` text NOT NULL,
-	`unidad_compra` text NOT NULL,
-	`vigente_desde` text NOT NULL,
-	FOREIGN KEY (`ingredient_id`) REFERENCES `ingredients`(`id`) ON UPDATE no action ON DELETE cascade
+CREATE TABLE `business_logo` (
+	`id` integer PRIMARY KEY NOT NULL,
+	`imagen_base64` text NOT NULL,
+	`ancho` integer NOT NULL,
+	`alto` integer NOT NULL,
+	`updated_at` text NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX `ingredient_price_history_ingredient_idx` ON `ingredient_price_history` (`ingredient_id`);--> statement-breakpoint
 CREATE TABLE `ingredients` (
 	`id` text PRIMARY KEY NOT NULL,
 	`created_at` text NOT NULL,
@@ -22,9 +19,13 @@ CREATE TABLE `ingredients` (
 );
 --> statement-breakpoint
 CREATE INDEX `ingredients_nombre_idx` ON `ingredients` (`nombre`);--> statement-breakpoint
-CREATE TABLE `meta` (
-	`clave` text PRIMARY KEY NOT NULL,
-	`valor` text NOT NULL
+CREATE TABLE `recipe_images` (
+	`recipe_id` text PRIMARY KEY NOT NULL,
+	`imagen_base64` text NOT NULL,
+	`ancho` integer NOT NULL,
+	`alto` integer NOT NULL,
+	`updated_at` text NOT NULL,
+	FOREIGN KEY (`recipe_id`) REFERENCES `recipes`(`id`) ON UPDATE no action ON DELETE cascade
 );
 --> statement-breakpoint
 CREATE TABLE `recipe_items` (
@@ -40,18 +41,6 @@ CREATE TABLE `recipe_items` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `recipe_items_recipe_ingredient_uq` ON `recipe_items` (`recipe_id`,`ingredient_id`);--> statement-breakpoint
-CREATE TABLE `recipe_price_snapshots` (
-	`id` text PRIMARY KEY NOT NULL,
-	`recipe_id` text NOT NULL,
-	`costo_total_centavos` integer NOT NULL,
-	`precio_sugerido_centavos` integer NOT NULL,
-	`parametros_json` text NOT NULL,
-	`engine_version` text NOT NULL,
-	`creado_en` text NOT NULL,
-	FOREIGN KEY (`recipe_id`) REFERENCES `recipes`(`id`) ON UPDATE no action ON DELETE cascade
-);
---> statement-breakpoint
-CREATE INDEX `recipe_price_snapshots_recipe_idx` ON `recipe_price_snapshots` (`recipe_id`);--> statement-breakpoint
 CREATE TABLE `recipes` (
 	`id` text PRIMARY KEY NOT NULL,
 	`created_at` text NOT NULL,
@@ -64,6 +53,7 @@ CREATE TABLE `recipes` (
 	`gastos_fijos_centavos` integer DEFAULT 0 NOT NULL,
 	`ganancia_pct` integer NOT NULL,
 	`redondear` integer NOT NULL,
+	`precio_propio_centavos` integer,
 	`precio_cambio` integer DEFAULT false NOT NULL
 );
 --> statement-breakpoint
@@ -72,9 +62,15 @@ CREATE TABLE `settings` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`nombre_negocio` text DEFAULT '' NOT NULL,
 	`contacto` text DEFAULT '' NOT NULL,
+	`redes_sociales` text DEFAULT '' NOT NULL,
+	`zona_entrega` text DEFAULT '' NOT NULL,
+	`horario` text DEFAULT '' NOT NULL,
+	`plantilla_ficha` text DEFAULT 'fiesta' NOT NULL,
 	`moneda` text DEFAULT 'MXN' NOT NULL,
 	`ganancia_default_pct` integer DEFAULT 100 NOT NULL,
 	`redondear` integer DEFAULT true NOT NULL,
 	`gastos_fijos_centavos` integer DEFAULT 0 NOT NULL,
+	`ultimo_respaldo` text,
+	`respaldo_pospuesto_hasta` text,
 	`updated_at` text NOT NULL
 );

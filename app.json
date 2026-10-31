@@ -1,14 +1,15 @@
 {
   "expo": {
-    "name": "calculadora-precios",
-    "slug": "calculadora-precios",
+    "name": "JustiPrecio",
+    "slug": "justiprecio",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "calculadoraprecios",
+    "scheme": "justiprecio",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.justiprecio.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +19,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.calculadoraprecios"
+      "package": "com.justiprecio.app"
     },
     "web": {
       "output": "static",
@@ -48,6 +49,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "fcd3cb52-6437-4c5a-8566-72eee0892009"
+      }
     }
   }
 }

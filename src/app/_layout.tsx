@@ -9,6 +9,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { db, guardarVersionEsquema, migraciones } from "@/db/client";
 import { limpiarTemporales } from "@/db/respaldo";
+import { configureRevenueCat } from "@/features/suscripcion/revenuecat";
+import { HeaderBackButton } from "@/ui/header-back-button";
 import { colors, fontSize } from "@/ui/theme";
 import { ToastHost } from "@/ui/toast";
 
@@ -24,6 +26,11 @@ export default function RootLayout() {
   const insets = useSafeAreaInsets();
   // Crea o actualiza las tablas antes de mostrar cualquier pantalla.
   const { success, error } = useMigrations(db, migraciones);
+
+  // Suscripción Pro: se conecta una vez al abrir la app.
+  useEffect(() => {
+    configureRevenueCat();
+  }, []);
 
   // Ya migrada: se anota la versión (viaja en los respaldos) y se borran
   // archivos temporales de respaldos anteriores.
@@ -57,6 +64,7 @@ export default function RootLayout() {
             headerStyle: { backgroundColor: colors.card },
             headerTitleStyle: { fontSize: fontSize.heading, fontWeight: "bold", color: colors.textPrimary },
             headerTintColor: colors.primary,
+            headerLeft: ({ canGoBack }) => (canGoBack ? <HeaderBackButton /> : null),
             contentStyle: { backgroundColor: colors.background },
           }}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -64,6 +72,7 @@ export default function RootLayout() {
           <Stack.Screen name="negocio" options={{ title: "Mi negocio" }} />
           <Stack.Screen name="plan-compras" options={{ title: "Lista del súper" }} />
           <Stack.Screen name="precios" options={{ title: "Actualizar precios" }} />
+          <Stack.Screen name="suscripcion" options={{ title: "Tu suscripción" }} />
         </Stack>
         <View
           pointerEvents="none"

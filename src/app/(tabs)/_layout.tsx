@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ProHeaderIconButton } from "@/features/suscripcion/pro-lock";
 import { HeaderIconButton } from "@/ui/header-icon-button";
 import { IconCart, IconIngredients, IconPrices, IconRecipes, IconSettings } from "@/ui/icons";
 import { TabButton } from "@/ui/tab-button";
@@ -28,16 +29,17 @@ export default function TabsLayout() {
         headerRight: BotonAjustes,
         sceneStyle: { backgroundColor: colors.background },
         tabBarButton: TabButton,
-        tabBarStyle: { height: tabBar.height + insets.bottom },
-        tabBarActiveBackgroundColor: colors.tabActive,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarIconStyle: { marginTop: spacing.xs },
-        tabBarLabelStyle: {
-          fontSize: fontSize.label,
-          fontWeight: "bold",
-          color: colors.textPrimary,
+        // Sin línea arriba; la pestaña activa solo cambia de color.
+        tabBarStyle: {
+          height: tabBar.height + insets.bottom,
+          backgroundColor: colors.card,
+          borderTopWidth: 0,
+          elevation: 0,
         },
+        tabBarItemStyle: { paddingTop: spacing.sm },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarLabelStyle: { fontSize: tabBar.labelSize, fontWeight: "600", marginTop: spacing.xs },
       }}>
       <Tabs.Screen
         name="index"
@@ -47,7 +49,7 @@ export default function TabsLayout() {
           // Solo aquí: el Plan de compras parte de las recetas (D52).
           headerRight: () => (
             <View style={{ flexDirection: "row" }}>
-              <HeaderIconButton
+              <ProHeaderIconButton
                 href="/plan-compras"
                 icon={<IconCart size={headerIcon.size} />}
                 accessibilityLabel="Lista del súper"
@@ -65,7 +67,7 @@ export default function TabsLayout() {
           // Actualizar precios rápido (D55), por ejemplo al volver del súper.
           headerRight: () => (
             <View style={{ flexDirection: "row" }}>
-              <HeaderIconButton
+              <ProHeaderIconButton
                 href="/precios"
                 icon={<IconPrices size={headerIcon.size} />}
                 accessibilityLabel="Actualizar precios"

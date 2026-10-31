@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet } from "react-native";
 
 import { api, queryKeys } from "@/api";
-import { recipeDraftSchema } from "@/contract/recipes";
+import { recipeDraftSchema, RecipeLimitError } from "@/contract/recipes";
 import { RecipeWizard } from "@/features/recipes/form/recipe-wizard";
 import type { RecipeForm } from "@/features/recipes/form/schema";
+import { showRecipeLimit } from "@/features/suscripcion/paywall";
 import { colors } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
@@ -35,7 +36,11 @@ export default function NuevaRecetaScreen() {
       Toast.show("Receta guardada");
       setGuardadaId(id);
     },
-    onError: () => Toast.show("No se pudo guardar la receta", "error"),
+    onError: (error, form) => {
+      // El formulario sigue lleno: si se hace Pro, se guarda tal cual.
+      if (error instanceof RecipeLimitError) showRecipeLimit(() => guardar.mutate(form));
+      else Toast.show("No se pudo guardar la receta", "error");
+    },
   });
 
   // Ya guardada: Resultado REEMPLAZA a este formulario, así "atrás" regresa a Home.

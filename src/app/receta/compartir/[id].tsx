@@ -11,7 +11,10 @@ import { captureRef } from "react-native-view-shot";
 import { api, queryKeys } from "@/api";
 import { PLANTILLAS_FICHA, type PlantillaFicha, type ShareCard } from "@/contract/share";
 import { useFotoReceta, useLogo } from "@/features/photo/use-foto-receta";
-import { PLANTILLAS } from "@/features/share/plantillas";
+import { PLANTILLA_GRATIS, PLANTILLAS } from "@/features/share/plantillas";
+import { requirePro } from "@/features/suscripcion/paywall";
+import { ProLockBadge } from "@/features/suscripcion/pro-lock";
+import { usePro } from "@/features/suscripcion/use-pro";
 import { Chip } from "@/ui/chip";
 import { Degradado } from "@/ui/degradado";
 import { FUENTES } from "@/ui/fuentes";
@@ -42,6 +45,7 @@ const irAMiNegocio = () => router.push("/negocio");
 export default function CompartirScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { isPro } = usePro();
   const { foto, cargando } = useFotoReceta(id);
   const logo = useLogo();
   // Las letras de las fichas solo se usan aquí: se cargan al entrar (la primera
@@ -76,9 +80,13 @@ export default function CompartirScreen() {
   }
 
   const datos = ficha.data;
-  const plantilla = plantillaElegida ?? datos.plantilla;
+  const bloqueada = (p: PlantillaFicha) => PLANTILLAS[p].isPro && !isPro;
+  // Sin Pro, la recordada (si es de Pro) cambia a la gratis; no se borra.
+  const recordada = bloqueada(datos.plantilla) ? PLANTILLA_GRATIS : datos.plantilla;
+  const plantilla = plantillaElegida && !bloqueada(plantillaElegida) ? plantillaElegida : recordada;
   const { Ficha } = PLANTILLAS[plantilla];
-  const elegirPlantilla = (p: PlantillaFicha) => {
+  const elegirPlantilla = async (p: PlantillaFicha) => {
+    if (bloqueada(p) && !(await requirePro())) return;
     setPlantillaElegida(p);
     recordarPlantilla.mutate(p);
   };
@@ -146,6 +154,8 @@ export default function CompartirScreen() {
                 label={PLANTILLAS[p].nombre}
                 selected={p === plantilla}
                 onPress={() => elegirPlantilla(p)}
+                icon={bloqueada(p) ? <ProLockBadge /> : undefined}
+                accessibilityLabel={bloqueada(p) ? `${PLANTILLAS[p].nombre}, Pro` : undefined}
               />
             ))}
           </View>

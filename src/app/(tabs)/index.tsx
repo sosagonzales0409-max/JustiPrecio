@@ -4,7 +4,10 @@ import { useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 
 import { api, queryKeys } from "@/api";
+import { FREE_RECIPE_LIMIT } from "@/contract/recipes";
 import { RecipeCard } from "@/features/recipes/recipe-card";
+import { showRecipeLimit } from "@/features/suscripcion/paywall";
+import { usePro } from "@/features/suscripcion/use-pro";
 import { EmptyState } from "@/ui/empty-state";
 import { IconPlus, IconRecipes } from "@/ui/icons";
 import { PrimaryButton } from "@/ui/primary-button";
@@ -18,6 +21,7 @@ const verResultado = (id: string) => router.push({ pathname: "/receta/[id]", par
 
 export default function RecetasScreen() {
   const [search, setSearch] = useState("");
+  const { isPro } = usePro();
   // Se vuelve a pedir sola cuando otra pantalla guarda algo (invalidateQueries).
   const {
     data: recipes,
@@ -61,6 +65,12 @@ export default function RecetasScreen() {
 
   const visible = filterBySearch(recipes, search, (r) => r.nombre);
 
+  // Sin Pro, el límite se avisa antes de llenar el formulario (BACK también lo revisa).
+  const crearReceta = () => {
+    if (!isPro && recipes.length >= FREE_RECIPE_LIMIT) showRecipeLimit(nuevaReceta);
+    else nuevaReceta();
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.top}>
@@ -69,7 +79,7 @@ export default function RecetasScreen() {
         <PrimaryButton
           label="Nueva receta"
           icon={<IconPlus color={colors.white} />}
-          onPress={nuevaReceta}
+          onPress={crearReceta}
           style={styles.newButton}
         />
       </View>
