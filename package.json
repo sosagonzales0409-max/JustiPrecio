@@ -2,6 +2,7 @@
   "name": "calculadora-precios",
   "main": "expo-router/entry",
   "version": "1.0.0",
+  "license": "UNLICENSED",
   "dependencies": {
     "@expo-google-fonts/anton": "^0.4.2",
     "@expo-google-fonts/archivo": "^0.4.2",

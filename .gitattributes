@@ -1,0 +1,23 @@
+# Finales de línea LF en todos los archivos de texto, también en Windows.
+# Sin esto, un clon en Windows (core.autocrlf=true) llega con CRLF y Prettier
+# marca miles de errores de lint.
+* text=auto eol=lf
+
+# Binarios: sin conversión ni diff de texto
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.db binary
+*.sqlite binary
+*.jks binary
+*.keystore binary
+*.aab binary
+*.apk binary
+*.pdf binary
