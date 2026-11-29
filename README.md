@@ -1,56 +1,162 @@
-# Welcome to your Expo app 👋
+<div align="center">
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+<img src="assets/images/icon.png" width="96" alt="JustiPrecio icon" style="border-radius: 22%" />
 
-## Get started
+# JustiPrecio
 
-1. Install dependencies
+**Recipe costing and pricing app for home bakers and cooks.**
 
-   ```bash
-   npm install
-   ```
+**English** · [Español](README.es.md)
 
-2. Start the app
+![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
+![Expo SDK 57](https://img.shields.io/badge/Expo_SDK-57-000020?logo=expo&logoColor=white)
+![React Native 0.86](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![SQLite + Drizzle](https://img.shields.io/badge/SQLite-Drizzle_ORM-003B57?logo=sqlite&logoColor=white)
+![Offline-first](https://img.shields.io/badge/offline--first-✓-2F6FDB)
+![License](https://img.shields.io/badge/license-proprietary-lightgrey)
 
-   ```bash
-   npx expo start
-   ```
+Android: **internal testing on Google Play** · iOS: not published yet
 
-In the output, you'll find options to open the app in a
+</div>
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+---
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+<!--
+## Screenshots
 
-## Get a fresh project
+Recipes · Result · Share card · Shopping list (pending: they will be added with the final icon)
+-->
 
-When you're ready, run:
+> The app UI is in Spanish: it was built for home bakers in Mexico, priced in Mexican pesos (MXN).
 
-```bash
-npm run reset-project
+## The problem
+
+Many people sell cakes, cookies and food made at home, and most of them price by eye: "the other lady sells it for $300". They rarely know what each cake really costs them, because ingredients are bought by the kilo or by the can and used by the gram, the cup or the piece.
+
+JustiPrecio answers one question: **how much should I charge?** The user enters the recipe once, with the price they paid for each ingredient, and the app returns the cost, a suggested price and the real profit. Everything stays on the phone: no account, no internet required.
+
+## Features
+
+**Free**
+
+- **3-step recipe wizard**: ingredients, quantities and packaging, with live cost while typing.
+- **Ingredients are created from the recipe** with only what is needed (name, package size and price), plus a list of suggested ingredients.
+- **Unit conversion**: grams, kilos, millilitres, litres, cups and spoons; eggs bought by the kilo and used by the piece are estimated.
+- **"Charge the whole package"** per line, for things that are opened and thrown away (a can of condensed milk).
+- **Suggested price** with markup, by the whole cake or by the piece, with commercial rounding and the real profit after rounding.
+- **"Use your own price"**: shows the real profit, or how much money is lost, at the price the user already charges.
+- **Share card**: an image with the product photo, price and business details, ready for WhatsApp ("Fiesta" template).
+- **Duplicate recipe**, price-change alerts and an **initial purchase** estimate.
+- **Backups**: export and import all data as a file, with a reminder when there are unsaved changes.
+- Up to **10 recipes**.
+
+**Pro** (monthly or yearly subscription, 7-day free trial)
+
+- **Unlimited recipes**.
+- **Shopping list**: pick one or more recipes and how many times to make each; the app adds up every ingredient across recipes before rounding to whole packages.
+- **Quick price update**: every ingredient price on one screen, saved in a single transaction.
+- Two more share-card templates: **Vitrina** and **Etiqueta**.
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| App | Expo SDK 57 (development build), React Native 0.86, React 19, TypeScript |
+| Navigation | Expo Router (file-based) |
+| Database | `expo-sqlite` + Drizzle ORM, versioned migrations |
+| Data fetching | TanStack Query v5 |
+| Forms and validation | React Hook Form + zod (shared contract) |
+| Money | `big.js` (integer cents in the database) |
+| Subscriptions | RevenueCat (`react-native-purchases` and its paywall UI) |
+| Share card | `react-native-view-shot`, `expo-image-picker`, `expo-image-manipulator` |
+| Tests | Vitest + `better-sqlite3` in memory |
+| Builds | EAS Build |
+
+## Architecture
+
+A lightweight hexagonal architecture (ports and adapters). Screens only know one interface, `ApiClient`; behind it, a local adapter validates, calculates and talks to SQLite. If the app ever gets a server, an HTTP adapter can replace it without touching the screens.
+
+```mermaid
+flowchart TB
+    UI["Screens and components<br/>(src/app, src/features, src/ui)"] -->|"TanStack Query"| API["ApiClient<br/>(src/api/client.ts)"]
+    API --> LOCAL["Local adapter<br/>(src/api/local/servicios.ts)<br/>validates with zod, applies rules"]
+    CONTRACT["Contract: DTOs + zod schemas<br/>(src/contract)"] -.-> UI
+    CONTRACT -.-> LOCAL
+    LOCAL --> CORE["Pricing engine<br/>(src/core)<br/>pure TypeScript + big.js"]
+    LOCAL --> REPOS["Repositories<br/>(src/db/repos)<br/>Drizzle, cents ↔ pesos"]
+    REPOS --> DB[("SQLite")]
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Each layer only knows the one below it: screens don't know SQL, services don't know about cents, and repositories don't know business rules.
 
-### Other setup steps
+## Technical decisions
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+| Decision | Why |
+|---|---|
+| **Money in integer cents + `big.js`** | JavaScript `number` can't represent money (`0.1 + 0.2 !== 0.3`). Amounts are stored as integer cents, decimal quantities as text, and every calculation goes through `big.js` with full internal precision; only the final displayed result is rounded. |
+| **The UI never calculates money, enforced by ESLint** | Screens may format, count and sort, but every cost, price, unit conversion and rounding comes from the engine through `ApiClient`. A `no-restricted-imports` rule ([`eslint.config.js`](eslint.config.js)) makes importing `@/core` from `src/app`, `src/ui` or `src/features` a lint error, so the formula can never end up in two places. |
+| **`ApiClient` as the only port** | Screens ask for data per screen (no global store with the whole database) and never know whether SQLite or a server answers. Query keys are nested so invalidating a prefix refreshes every dependent view. |
+| **Backups loaded in memory** | Import reads the `.db` file as bytes and opens it with `deserializeDatabaseSync`, validates it (header, schema version, tables, `quick_check`), migrates it in memory if it is older, and replaces the data in one transaction. A first version with a temp file + `ATTACH` opened empty on the device because of expo-sqlite's per-path connection cache; the in-memory approach has no path, no temp file and no stale WAL. |
+| **Pro status outside SQLite** | Backups are shared as whole files, so they must never carry a subscription. Pro status comes from RevenueCat (tied to the Google account) and lives in an external store read with `useSyncExternalStore`. The free-plan limit is enforced in the adapter, not in the UI. |
+| **Migrations bundled as SQL text** | Drizzle Kit generates the migrations; Babel inlines the `.sql` files and the app applies them before rendering anything, then writes `PRAGMA user_version`, which backups use to validate and migrate. |
 
-## Learn more
+The full list of rules and decisions cited in code comments (`R3`, `D29`, `§6.1`…) is in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
-To learn more about developing your project with Expo, look at the following resources:
+## Quality
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- **125 tests** with Vitest, including known-answer tests for the pricing engine: every rounding tier and its exact boundaries ($49.99, $50.00, $499.99, $500.00), the full cake example, missing prices and whole-package lines.
+- **Database and adapter tests run on real SQL**: `expo-sqlite` doesn't run in Node, so tests use an in-memory `better-sqlite3` database with the same migrations from `drizzle/`.
+- Strict TypeScript and ESLint + Prettier.
 
-## Join the community
+## Project structure
 
-Join our community of developers creating universal apps.
+```
+src/
+├── app/          # Expo Router screens only
+├── features/     # Feature components: recipe wizard, share templates, photo, paywall
+├── ui/           # Shared UI pieces and theme
+├── api/          # ApiClient (the port), query keys and the local adapter
+├── contract/     # DTO types and zod schemas shared by forms and the adapter
+├── core/         # Pricing engine: costing, units, price, rounding, shopping list
+├── db/           # Drizzle schema, repositories, cents helpers and backups
+└── seed/         # Suggested ingredients and sample data for development
+drizzle/          # Generated SQL migrations (never edited by hand)
+tests/            # Vitest: core, db, api
+docs/             # Design decisions
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Identifiers mix English (API and contract: `listRecipes`, `RecipeDraft`) and Spanish (domain, engine and database: `costearReceta`, `aCentavos`); comments and UI text are in Spanish, the language of the users.
+
+## Running locally
+
+Requirements: Node 22+, Android Studio with an emulator or a device. The app uses native modules (RevenueCat, SQLite), so it needs a **development build**, not Expo Go.
+
+```sh
+npm install
+npm run android        # builds and installs the development build
+npx expo start         # dev server for later sessions
+```
+
+### Tests
+
+```sh
+npm test               # Vitest
+npx tsc --noEmit       # type check
+npx expo lint          # ESLint + Prettier
+```
+
+## License
+
+Copyright © 2026 Luis Alberto Sosa González. **All rights reserved.**
+This repository is public only as a portfolio sample. See [LICENSE](LICENSE).
+
+## Contact
+
+**Luis Alberto Sosa González**<br/>
+Frontend Developer (React Native + React) · Next.js · TypeScript · Apps on Google Play and the App Store
+
+[![Portfolio](https://img.shields.io/badge/Portfolio-sosadev.online-2F6FDB)](https://sosadev.online/)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-luis--sosa-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/luis-sosa-reactnative/)
+[![GitHub](https://img.shields.io/badge/GitHub-sosagonzales0409--max-181717?logo=github&logoColor=white)](https://github.com/sosagonzales0409-max)
+[![Email](https://img.shields.io/badge/Email-sosadevmx@gmail.com-EA4335?logo=gmail&logoColor=white)](mailto:sosadevmx@gmail.com)
