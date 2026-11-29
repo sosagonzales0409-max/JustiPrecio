@@ -1,4 +1,4 @@
-// La "ventanilla" (ROADMAP §7): lo único que las pantallas conocen para pedir
+// La "ventanilla" (DECISIONS §7): lo único que las pantallas conocen para pedir
 // o guardar datos. En v1 la atiende el adaptador local (src/api/local/servicios.ts,
 // sobre SQLite); en v2, uno por HTTP. Las pantallas no cambian.
 import type { BackupStatus } from "@/contract/backup";

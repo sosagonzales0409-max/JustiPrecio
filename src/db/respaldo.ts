@@ -1,4 +1,4 @@
-// Respaldo: exportar e importar el archivo de la base (ROADMAP §12.2, D11).
+// Respaldo: exportar e importar el archivo de la base (DECISIONS §12.2, D11).
 // La copia ES una base SQLite con el mismo esquema que calculadora.db.
 //
 //   exportarCopia()            → genera el .db en caché (luego se guarda o comparte)

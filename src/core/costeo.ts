@@ -1,4 +1,4 @@
-// Costo de las líneas de una receta y de la receta completa (ROADMAP §6.1).
+// Costo de las líneas de una receta y de la receta completa (DECISIONS §6.1).
 import { Big } from "./decimal";
 import { TIPO_UNIDAD, ML_POR_MEDIDA, type UnidadCodigo } from "./unidades";
 

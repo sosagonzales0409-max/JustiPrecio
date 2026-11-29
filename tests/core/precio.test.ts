@@ -11,7 +11,7 @@ const calcular = (costo: string, piezas: number, ganancia: string, redondear = t
     redondear,
   });
 
-// Ejemplo del pastel (ROADMAP §6.4): costo $223, ganancia 150 %.
+// Ejemplo del pastel (DECISIONS §6.4): costo $223, ganancia 150 %.
 describe("golden: pastel de $223 con 150 %", () => {
   test("entero: $557.50 sube a $560 (tramo de $10)", () => {
     const r = calcular("223", 1, "150");

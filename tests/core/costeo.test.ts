@@ -27,7 +27,7 @@ const huevoPorKilo = ing("1", "kg", "48", 16);
 const leche = ing("1", "l", "28");
 const lata = ing("387", "g", "28");
 
-describe("costoLinea (golden, ROADMAP §6.5)", () => {
+describe("costoLinea (golden, DECISIONS §6.5)", () => {
   test("250 g de harina a $22/kg = $5.50", () => {
     expect(costoLinea(linea("250", "g"), harina)?.toFixed(2)).toBe("5.50");
   });

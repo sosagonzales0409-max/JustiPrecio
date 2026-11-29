@@ -47,7 +47,7 @@ const renglon = (plan: ReturnType<typeof planDeCompras>, id: string) => {
   };
 };
 
-describe("planDeCompras (golden, ROADMAP §5.1)", () => {
+describe("planDeCompras (golden, DECISIONS §5.1)", () => {
   test("2 pasteles: cantidades × 2 y paquetes completos", () => {
     const plan = planDeCompras([{ veces: 2, lineas: pastel }]);
 

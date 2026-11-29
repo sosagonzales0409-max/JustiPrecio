@@ -1,4 +1,4 @@
-// Ingredientes sugeridos (ROADMAP §12.3): parte de la app, sin precio. No se
+// Ingredientes sugeridos (DECISIONS §12.3): parte de la app, sin precio. No se
 // guardan en la base; aparecen en el selector hasta que el usuario los usa.
 import type { SuggestedIngredient } from "@/contract/ingredients";
 

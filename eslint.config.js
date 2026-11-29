@@ -19,7 +19,7 @@ module.exports = defineConfig([
           patterns: [
             {
               group: ["@/core", "@/core/*", "**/core/*"],
-              message: "La UI no calcula dinero: pídelo a `api` (ROADMAP R3).",
+              message: "La UI no calcula dinero: pídelo a `api` (DECISIONS R3).",
             },
           ],
         },

@@ -1,4 +1,4 @@
-// Tablas de la base local (ROADMAP §12.1). Si cambias algo aquí, corre
+// Tablas de la base local (DECISIONS §12.1). Si cambias algo aquí, corre
 // `npx drizzle-kit generate` para crear la migración; nunca edites drizzle/ a mano.
 //
 // Convenciones:
