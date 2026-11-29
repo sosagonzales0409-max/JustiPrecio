@@ -38,6 +38,10 @@ yarn-error.*
 
 example
 
+# salida temporal del generador del logo (docs/brand/render-logo.ps1)
+/docs/brand/out/
+/docs/brand/chrome-profile/
+
 # generated native folders
 /ios
 /android
