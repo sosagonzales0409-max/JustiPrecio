@@ -179,7 +179,7 @@ export function NewIngredientForm({ sugeridos, guardando, onUsarExistente, onSav
               onChangeText={(text) => field.onChange(text.replace(",", "."))}
               onBlur={field.onBlur}
               placeholder="Ej. 1"
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={colors.placeholder}
               keyboardType="decimal-pad"
               accessibilityLabel="Cantidad que trae el paquete"
               style={[styles.input, styles.amount, !!fieldState.error && styles.inputError]}
@@ -218,7 +218,7 @@ export function NewIngredientForm({ sugeridos, guardando, onUsarExistente, onSav
                 onChangeText={(text) => field.onChange(text.replace(",", "."))}
                 onBlur={field.onBlur}
                 placeholder="0.00"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={colors.placeholder}
                 keyboardType="decimal-pad"
                 accessibilityLabel="Precio del paquete"
                 style={styles.priceInput}
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.chipInactive,
+    borderColor: colors.inputBorder,
     borderRadius: radius.sm,
   },
   amount: { width: 140, fontSize: fontSize.itemTitle, fontWeight: "bold" },

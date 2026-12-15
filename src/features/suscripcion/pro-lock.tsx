@@ -9,19 +9,20 @@ import { colors } from "@/ui/theme";
 import { requirePro } from "./paywall";
 import { usePro } from "./use-pro";
 
-// Candado pequeño: avisa que es de Pro antes de tocar.
-export function ProLockBadge() {
+// Candado pequeño: avisa que es de Pro antes de tocar. `invertido`: blanco con
+// candado azul, para que se vea sobre el encabezado azul.
+export function ProLockBadge({ invertido = false }: { invertido?: boolean }) {
   return (
     <View
       style={{
         width: 16,
         height: 16,
         borderRadius: 8,
-        backgroundColor: colors.primary,
+        backgroundColor: invertido ? colors.white : colors.primary,
         justifyContent: "center",
         alignItems: "center",
       }}>
-      <IconLock />
+      <IconLock color={invertido ? colors.primary : colors.white} />
     </View>
   );
 }
@@ -41,7 +42,7 @@ export function ProHeaderIconButton({ href, icon, accessibilityLabel }: Props) {
     <HeaderIconButton
       icon={icon}
       accessibilityLabel={`${accessibilityLabel}, Pro`}
-      badge={<ProLockBadge />}
+      badge={<ProLockBadge invertido />}
       onPress={async () => {
         if (await requirePro()) router.push(href);
       }}

@@ -13,7 +13,7 @@ import { FieldLabel } from "@/ui/field-label";
 import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
 import { TextField } from "@/ui/text-field";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, radius, spacing } from "@/ui/theme";
 
 interface Props {
   ingrediente: IngredientDetail;
@@ -121,8 +121,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     padding: spacing.lg,
     paddingTop: 0,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
+    ...card,
   },
   input: {
     width: 140,
@@ -132,7 +131,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.chipInactive,
+    borderColor: colors.inputBorder,
     borderRadius: radius.sm,
   },
   inputError: { borderColor: colors.danger },

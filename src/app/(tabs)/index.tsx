@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
 
 import { api, queryKeys } from "@/api";
 import { FREE_RECIPE_LIMIT } from "@/contract/recipes";
+import { bienvenidaVista } from "@/features/bienvenida/marca";
 import { RecipeCard } from "@/features/recipes/recipe-card";
 import { showRecipeLimit } from "@/features/suscripcion/paywall";
 import { usePro } from "@/features/suscripcion/use-pro";
@@ -22,6 +23,11 @@ const verResultado = (id: string) => router.push({ pathname: "/receta/[id]", par
 export default function RecetasScreen() {
   const [search, setSearch] = useState("");
   const { isPro } = usePro();
+
+  // Primera vez que se abre la app: la bienvenida encima de Recetas.
+  useEffect(() => {
+    if (!bienvenidaVista()) router.push("/bienvenida");
+  }, []);
   // Se vuelve a pedir sola cuando otra pantalla guarda algo (invalidateQueries).
   const {
     data: recipes,

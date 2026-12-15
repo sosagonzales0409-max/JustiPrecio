@@ -8,21 +8,38 @@
 //   body (15)      -> texto normal, precios
 //   caption (13)   -> subtítulos secundarios, ayudas
 //   small (12)     -> badges chicos, texto de íconos inline
+//
+// Paleta (ajuste dic 2026, el mismo de LudyShop): la familia de colores de
+// siempre, afinada para leerse con sol (contraste AA sobre blanco):
+//   - primary más profundo: el texto blanco encima pasa de 3.5:1 a 4.7:1.
+//     También es el color del encabezado (antes blanco con franja verde).
+//   - grises con un toque azul para que combinen con el primario.
+//   - success/danger más oscuros para usarse también como texto.
+//   - warning es solo RELLENO (2:1 como texto); para texto usar warningDark.
+//   - *Soft: fondos claros de avisos, pestaña activa y estados.
 
 export const colors = {
-  primary: "#0088ff",
-  success: "#2E9E5B",
-  danger: "#D9534F",
-  warning: "#FC9E3A",
-  warningBackground: "#FFF8ED", // fondo de tarjetas de aviso
-  background: "#F5F5F5",
+  primary: "#0A72E0",
+  primaryDark: "#0A5FBF", // texto azul pequeño sobre blanco o primarySoft
+  primarySoft: "#E6F0FC", // pestaña activa, fondos tonales
+  success: "#1E8449",
+  successSoft: "#E3F3E9",
+  danger: "#C9372C",
+  dangerSoft: "#FBE7E5",
+  warning: "#F29A2E", // solo relleno (puntos, bordes, íconos); nunca texto
+  warningDark: "#9A560B", // texto de aviso ("Sin precio") y botón del aviso
+  warningSoft: "#FDF0DE", // fondo de tarjetas de aviso
+  background: "#F2F5F9",
   card: "#FFFFFF",
-  border: "#EEEEEE",
-  chipInactive: "#E5E5E5",
-  statusBar: "green",
-  textPrimary: "#1A1A1A",
-  textSecondary: "#7A7C80",
-  textMuted: "#999999",
+  border: "#ECF0F4", // divisores dentro de tarjetas
+  cardBorder: "#DFE5EC", // borde de tarjetas y barras
+  inputBorder: "#D3D9E1", // borde de campos de texto
+  chipInactive: "#E4E9F0",
+  textPrimary: "#16202B",
+  textSecondary: "#5C6773",
+  textMuted: "#6B7480", // antes #999 (2.8:1); ahora cumple AA
+  label: "#3A4552", // etiquetas de campo
+  placeholder: "#6B7480", // placeholders y el "$" de los montos
   white: "#FFFFFF",
   overlay: "rgba(0, 0, 0, 0.5)",
   fondoCompartir: "#E3F1FF", // arriba del degradado de la pantalla Compartir
@@ -83,10 +100,23 @@ export const iconButton = {
   radius: radius.sm,
 };
 
-// Botón de ícono del encabezado (ajustes, buscar…): área de toque y tamaño del ícono.
+// Botón de ícono del encabezado (ajustes, buscar…): área de toque, tamaño y
+// color del ícono (blanco sobre el encabezado azul).
 export const headerIcon = {
   touch: 44,
-  size: 28,
+  size: 26,
+  color: colors.white,
+};
+
+// Campos de texto: mismo alto que los botones principales (toque de 48).
+export const inputHeight = 48;
+
+// Tarjeta estándar: borde fino en vez de sombra (una sola forma de elevar).
+export const card = {
+  backgroundColor: colors.card,
+  borderWidth: 1,
+  borderColor: colors.cardBorder,
+  borderRadius: radius.md,
 };
 
 // Barra de pestañas (sin contar el espacio de la barra de navegación del

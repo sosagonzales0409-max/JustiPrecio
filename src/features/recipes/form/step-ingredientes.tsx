@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     paddingTop: spacing.md,
     borderTopWidth: 1,
-    borderTopColor: colors.chipInactive,
+    borderTopColor: colors.border,
   },
   summaryLabel: { fontSize: fontSize.label, color: colors.textPrimary },
   summaryValue: {

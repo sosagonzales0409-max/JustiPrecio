@@ -1,7 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
 
 import type { RecipePricing } from "@/contract/pricing";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { IconWarning } from "@/ui/icons";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 
 // "En qué se va el costo" y la ganancia real. Solo pinta lo que llega de BACK.
 export function DesgloseCard({ pricing }: { pricing: RecipePricing }) {
@@ -19,7 +20,10 @@ export function DesgloseCard({ pricing }: { pricing: RecipePricing }) {
       {venderPorPiezas && <Fila label={`Precio total (${piezas} piezas)`} value={pricing.precioTotal.display} bold />}
       {pricing.perdida ? (
         <View style={styles.ganancia}>
-          <Text style={[styles.gananciaLabel, styles.pierde]}>⚠ Pierdes</Text>
+          <View style={styles.pierdeRow}>
+            <IconWarning color={colors.danger} size={fontSize.label} />
+            <Text style={[styles.gananciaLabel, styles.pierde]}>Pierdes</Text>
+          </View>
           <Text style={[styles.gananciaValue, styles.pierde]}>{pricing.perdida.display}</Text>
         </View>
       ) : (
@@ -45,16 +49,11 @@ function Fila({ label, value, bold }: { label: string; value: string; bold?: boo
 
 const styles = StyleSheet.create({
   card: {
+    ...card,
     marginTop: spacing.xl,
     padding: spacing.lg,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.07,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
   },
+  pierdeRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   title: { fontSize: fontSize.label, fontWeight: "bold", color: colors.textPrimary, marginBottom: spacing.sm },
   row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: spacing.xs },
   label: { flex: 1, fontSize: fontSize.body, color: colors.textSecondary },

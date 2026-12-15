@@ -10,7 +10,7 @@ import type { UpdateIngredient } from "@/contract/ingredients";
 import { EditIngredientForm } from "@/features/ingredients/edit-ingredient-form";
 import { EmptyState } from "@/ui/empty-state";
 import { PrimaryButton } from "@/ui/primary-button";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 import { WarningCard } from "@/ui/warning-card";
 
@@ -166,13 +166,7 @@ const styles = StyleSheet.create({
   card: {
     marginTop: spacing.md,
     padding: spacing.lg,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.07,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    ...card, // borde fino en vez de sombra
   },
   row: { flexDirection: "row", justifyContent: "space-between", paddingVertical: spacing.xs },
   label: { fontSize: fontSize.body, color: colors.textSecondary },

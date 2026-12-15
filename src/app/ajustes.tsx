@@ -34,7 +34,7 @@ import { IconAddPhoto, IconChevron } from "@/ui/icons";
 import { ListRow } from "@/ui/list-row";
 import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
 // Ajustes (V9): se carga y luego se muestra el formulario.
@@ -176,6 +176,13 @@ function AjustesForm({ ajustes }: { ajustes: Settings }) {
       )}
 
       <Seccion titulo="Acerca de" />
+      <View style={styles.card}>
+        <ListRow
+          label="Ver tutorial"
+          hint="Los 4 pasos para ponerle precio a tus recetas"
+          onPress={() => router.push("/bienvenida")}
+        />
+      </View>
       <Text style={styles.version}>Versión {Constants.expoConfig?.version ?? "—"}</Text>
     </KeyboardAwareScrollView>
   );
@@ -465,7 +472,7 @@ const styles = StyleSheet.create({
   },
   switchLabel: { fontSize: fontSize.label, color: colors.textPrimary },
   save: { marginTop: spacing.xl },
-  card: { marginTop: spacing.sm, backgroundColor: colors.card, borderRadius: radius.md },
+  card: { marginTop: spacing.sm, ...card },
   row: {
     flexDirection: "row",
     alignItems: "center",

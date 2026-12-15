@@ -9,7 +9,7 @@ import { RecipePicker } from "@/features/purchase/recipe-picker";
 import { IconClose, IconPlus, IconShare } from "@/ui/icons";
 import { NumericStepper } from "@/ui/numeric-stepper";
 import { PrimaryButton } from "@/ui/primary-button";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 import { WarningCard } from "@/ui/warning-card";
 
@@ -160,8 +160,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
+    ...card,
     padding: spacing.lg,
     marginBottom: spacing.md,
   },
@@ -178,7 +177,7 @@ const styles = StyleSheet.create({
   lineaTop: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm },
   lineaNombre: { flex: 1, fontSize: fontSize.body, fontWeight: "bold", color: colors.textPrimary },
   lineaCosto: { fontSize: fontSize.body, color: colors.textPrimary, fontVariant: ["tabular-nums"] },
-  sinPrecio: { color: colors.warning },
+  sinPrecio: { color: colors.warningDark },
   lineaDato: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: 2 },
   lineaComprar: { fontSize: fontSize.body, fontWeight: "600", color: colors.textPrimary, marginTop: 2 },
   totalRow: {

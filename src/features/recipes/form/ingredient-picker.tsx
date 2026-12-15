@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   noPrice: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  noPriceText: { fontSize: fontSize.caption, fontWeight: "600", color: colors.warning },
+  noPriceText: { fontSize: fontSize.caption, fontWeight: "600", color: colors.warningDark },
   separator: { height: 1, backgroundColor: colors.border },
   empty: {
     fontSize: fontSize.body,

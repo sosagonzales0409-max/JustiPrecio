@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from
 import { EQUIVALENCIA_MEDIDA, UNIDAD_LABEL, type Unidad } from "@/contract/ingredients";
 import { Chip } from "@/ui/chip";
 import { IconTrash } from "@/ui/icons";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, radius, spacing } from "@/ui/theme";
 
 import type { RecipeForm } from "./schema";
 
@@ -57,7 +57,7 @@ export function IngredientLine({ control, index, nombre, unidades, piezasPorKg, 
                 onChangeText={(text) => field.onChange(text.replace(",", "."))}
                 onBlur={field.onBlur}
                 placeholder="0"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={colors.placeholder}
                 keyboardType="decimal-pad"
                 accessibilityLabel={`Cantidad de ${nombre}`}
                 style={[styles.amountInput, !!fieldState.error && styles.inputError]}
@@ -120,13 +120,7 @@ const styles = StyleSheet.create({
   card: {
     marginTop: spacing.md,
     padding: spacing.md,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowOffset: { width: 0, height: 1 },
-    shadowRadius: 3,
+    ...card, // borde fino en vez de sombra
   },
   header: { flexDirection: "row", alignItems: "center" },
   name: { flex: 1, fontSize: fontSize.label, fontWeight: "bold", color: colors.textPrimary },
@@ -146,7 +140,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.chipInactive,
+    borderColor: colors.inputBorder,
     borderRadius: radius.sm,
   },
   inputError: { borderColor: colors.danger },
@@ -159,7 +153,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   costReady: { color: colors.textPrimary },
-  costMissing: { fontSize: fontSize.caption, color: colors.warning },
+  costMissing: { fontSize: fontSize.caption, color: colors.warningDark },
   units: { gap: spacing.xs, marginTop: spacing.sm },
   note: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: spacing.xs },
   switchRow: {

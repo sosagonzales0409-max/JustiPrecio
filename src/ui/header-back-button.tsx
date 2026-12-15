@@ -20,7 +20,7 @@ export function HeaderBackButton() {
         justifyContent: "center",
         alignItems: "center",
       }}>
-      <IconBack size={headerIcon.size} />
+      <IconBack size={headerIcon.size} color={headerIcon.color} />
     </Pressable>
   );
 }

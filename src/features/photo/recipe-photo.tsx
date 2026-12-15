@@ -32,7 +32,7 @@ export function RecipePhoto({ foto, guardando }: FotoReceta) {
 export function PhotoHeaderButton({ abrirOpciones }: Pick<FotoReceta, "abrirOpciones">) {
   return (
     <Pressable onPress={abrirOpciones} hitSlop={8} accessibilityLabel="Foto del producto" style={styles.headerButton}>
-      <IconAddPhoto size={headerIcon.size} />
+      <IconAddPhoto size={headerIcon.size} color={headerIcon.color} />
     </Pressable>
   );
 }

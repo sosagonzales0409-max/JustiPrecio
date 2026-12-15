@@ -13,7 +13,7 @@ import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
 import { filterBySearch } from "@/ui/search";
 import { SearchInput } from "@/ui/search-input";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
 const precioSchema = requiredMoney("Escribe el precio");
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   loading: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md },
   empty: { fontSize: fontSize.body, color: colors.textMuted, textAlign: "center", marginTop: spacing.xl },
-  card: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.lg },
+  card: { ...card, padding: spacing.lg },
   footerWrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
   footer: {
     paddingHorizontal: spacing.lg,

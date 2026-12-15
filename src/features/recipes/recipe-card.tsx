@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { RecipeListItem } from "@/contract/recipes";
 import { IconChevron, IconWarning } from "@/ui/icons";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 
 interface Props {
   recipe: RecipeListItem;
@@ -45,7 +45,7 @@ export function RecipeCard({ recipe, onPress }: Props) {
 }
 
 function Warning({ text, danger }: { text: string; danger?: boolean }) {
-  const color = danger ? colors.danger : colors.warning;
+  const color = danger ? colors.danger : colors.warningDark;
   return (
     <View style={styles.warning}>
       <IconWarning color={color} />
@@ -60,13 +60,7 @@ const styles = StyleSheet.create({
   card: {
     marginTop: spacing.md,
     padding: spacing.lg,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.07,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    ...card, // borde fino en vez de sombra
   },
   pressed: { opacity: 0.7 },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
@@ -96,5 +90,5 @@ const styles = StyleSheet.create({
   },
   pricePierde: { color: colors.danger },
   warning: { flexDirection: "row", alignItems: "center", gap: spacing.xs, marginTop: spacing.sm },
-  warningText: { flex: 1, fontSize: fontSize.caption, fontWeight: "600", color: colors.warning },
+  warningText: { flex: 1, fontSize: fontSize.caption, fontWeight: "600", color: colors.warningDark },
 });

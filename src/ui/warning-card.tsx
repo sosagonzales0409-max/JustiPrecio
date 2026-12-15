@@ -6,7 +6,7 @@ import { colors, fontSize, radius, spacing } from "./theme";
 interface Action {
   label: string;
   onPress: () => void;
-  primary?: boolean; // naranja; si no, gris
+  primary?: boolean; // café del aviso; si no, gris
 }
 
 interface Props {
@@ -43,7 +43,7 @@ export function WarningCard({ title, message, actions = [] }: Props) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: colors.warningBackground,
+    backgroundColor: colors.warningSoft,
     borderWidth: 1,
     borderColor: colors.warning,
     borderRadius: radius.sm,
@@ -51,18 +51,20 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  title: { flex: 1, fontSize: fontSize.caption, fontWeight: "bold", color: colors.warning },
+  title: { flex: 1, fontSize: fontSize.caption, fontWeight: "bold", color: colors.warningDark },
   message: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: spacing.xs },
   actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.sm },
   button: {
     flex: 1,
-    height: 36,
-    backgroundColor: colors.chipInactive,
+    height: 40,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
     borderRadius: radius.sm,
     justifyContent: "center",
     alignItems: "center",
   },
-  primary: { backgroundColor: colors.warning },
+  primary: { backgroundColor: colors.warningDark, borderColor: colors.warningDark },
   pressed: { opacity: 0.7 },
   buttonLabel: { fontSize: fontSize.caption, fontWeight: "bold", color: colors.textPrimary },
   primaryLabel: { color: colors.white },

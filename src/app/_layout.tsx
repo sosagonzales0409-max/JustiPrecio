@@ -21,8 +21,8 @@ export { ErrorPantalla as ErrorBoundary } from "@/ui/error-boundary";
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
-  // La app se dibuja detrás de la barra de estado; este bloque pinta esa zona
-  // (su altura varía por teléfono, por eso se usa insets.top).
+  // La app se dibuja detrás de la barra de estado; este bloque la pinta del
+  // azul del encabezado (su altura varía por teléfono, por eso insets.top).
   const insets = useSafeAreaInsets();
   // Crea o actualiza las tablas antes de mostrar cualquier pantalla.
   const { success, error } = useMigrations(db, migraciones);
@@ -61,9 +61,10 @@ export default function RootLayout() {
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: colors.card },
-            headerTitleStyle: { fontSize: fontSize.heading, fontWeight: "bold", color: colors.textPrimary },
-            headerTintColor: colors.primary,
+            // Encabezado azul en todas las pantallas (ajuste visual de LudyShop).
+            headerStyle: { backgroundColor: colors.primary },
+            headerTitleStyle: { fontSize: fontSize.heading, fontWeight: "bold", color: colors.white },
+            headerTintColor: colors.white,
             headerLeft: ({ canGoBack }) => (canGoBack ? <HeaderBackButton /> : null),
             contentStyle: { backgroundColor: colors.background },
           }}>
@@ -73,6 +74,7 @@ export default function RootLayout() {
           <Stack.Screen name="plan-compras" options={{ title: "Lista del súper" }} />
           <Stack.Screen name="precios" options={{ title: "Actualizar precios" }} />
           <Stack.Screen name="suscripcion" options={{ title: "Tu suscripción" }} />
+          <Stack.Screen name="bienvenida" options={{ headerShown: false, animation: "fade" }} />
         </Stack>
         <View
           pointerEvents="none"
@@ -82,7 +84,7 @@ export default function RootLayout() {
             left: 0,
             right: 0,
             height: insets.top,
-            backgroundColor: colors.statusBar,
+            backgroundColor: colors.primary,
           }}
         />
         <ToastHost />

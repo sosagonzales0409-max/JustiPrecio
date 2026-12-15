@@ -1,6 +1,8 @@
-import { StyleSheet, TextInput } from "react-native";
+import { useState } from "react";
+import { StyleSheet, TextInput, View } from "react-native";
 
-import { colors, fontSize, radius, spacing } from "./theme";
+import { IconSearch } from "./icons";
+import { colors, fontSize, inputHeight, radius, spacing } from "./theme";
 
 interface Props {
   value: string;
@@ -8,29 +10,47 @@ interface Props {
   placeholder: string;
 }
 
+// Buscador con lupa: mismo alto, borde y foco que los campos de texto.
 export function SearchInput({ value, onChangeText, placeholder }: Props) {
+  const [enfocado, setEnfocado] = useState(false);
   return (
-    <TextInput
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={placeholder}
-      placeholderTextColor={colors.textMuted}
-      autoCorrect={false}
-      clearButtonMode="while-editing"
-      returnKeyType="search"
-      style={styles.input}
-    />
+    <View style={[styles.box, enfocado && styles.boxFocused]}>
+      <IconSearch color={colors.placeholder} />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        onFocus={() => setEnfocado(true)}
+        onBlur={() => setEnfocado(false)}
+        placeholder={placeholder}
+        placeholderTextColor={colors.placeholder}
+        accessibilityLabel={placeholder}
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        returnKeyType="search"
+        style={styles.input}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
-    color: colors.textPrimary,
-    fontSize: fontSize.body,
+  box: {
+    height: inputHeight,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.card,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: colors.chipInactive,
+    borderColor: colors.inputBorder,
     borderRadius: radius.sm,
+  },
+  boxFocused: { borderColor: colors.primary, borderWidth: 1.5 },
+  input: {
+    flex: 1,
+    height: "100%",
+    padding: 0,
+    color: colors.textPrimary,
+    fontSize: fontSize.label,
   },
 });

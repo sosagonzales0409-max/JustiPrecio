@@ -17,7 +17,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { IconChevron, IconShare } from "@/ui/icons";
 import { MoneyField } from "@/ui/money-field";
 import { PrimaryButton } from "@/ui/primary-button";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 import { WarningCard } from "@/ui/warning-card";
 
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   toggleLabel: { fontSize: fontSize.label, fontWeight: "bold", color: colors.primary },
-  lineas: { backgroundColor: colors.card, borderRadius: radius.md, paddingHorizontal: spacing.lg },
+  lineas: { ...card, paddingHorizontal: spacing.lg },
   linea: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -375,6 +375,6 @@ const styles = StyleSheet.create({
   lineaNombre: { flex: 1, fontSize: fontSize.body, color: colors.textPrimary },
   lineaCantidad: { color: colors.textSecondary },
   lineaCosto: { fontSize: fontSize.body, color: colors.textPrimary, fontVariant: ["tabular-nums"] },
-  sinPrecio: { color: colors.warning, fontWeight: "600" },
+  sinPrecio: { color: colors.warningDark, fontWeight: "600" },
   actions: { gap: spacing.md, marginTop: spacing.xl },
 });

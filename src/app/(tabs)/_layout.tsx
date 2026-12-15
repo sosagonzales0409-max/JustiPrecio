@@ -9,7 +9,11 @@ import { TabButton } from "@/ui/tab-button";
 import { colors, fontSize, headerIcon, spacing, tabBar } from "@/ui/theme";
 
 const BotonAjustes = () => (
-  <HeaderIconButton href="/ajustes" icon={<IconSettings size={headerIcon.size} />} accessibilityLabel="Ajustes" />
+  <HeaderIconButton
+    href="/ajustes"
+    icon={<IconSettings size={headerIcon.size} color={headerIcon.color} />}
+    accessibilityLabel="Ajustes"
+  />
 );
 
 export default function TabsLayout() {
@@ -20,25 +24,32 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: colors.card },
+        // Encabezado azul, igual que el de la pila raíz.
+        headerStyle: { backgroundColor: colors.primary },
         headerTitleStyle: {
           fontSize: fontSize.heading,
           fontWeight: "bold",
-          color: colors.textPrimary,
+          color: colors.white,
         },
         headerRight: BotonAjustes,
         sceneStyle: { backgroundColor: colors.background },
         tabBarButton: TabButton,
-        // Sin línea arriba; la pestaña activa solo cambia de color.
+        // Borde fino arriba; la pestaña activa lleva fondo azul claro y su
+        // ícono y texto en azul oscuro (se distingue por fondo, no solo color).
         tabBarStyle: {
           height: tabBar.height + insets.bottom,
           backgroundColor: colors.card,
-          borderTopWidth: 0,
+          borderTopWidth: 1,
+          borderTopColor: colors.cardBorder,
           elevation: 0,
         },
-        tabBarItemStyle: { paddingTop: spacing.sm },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSecondary,
+        // El espacio de arriba va en el ícono y no en tabBarItemStyle: ese estilo
+        // envuelve al botón, y el fondo de la pestaña activa se pinta en el botón
+        // (con padding en la envoltura quedaba una franja blanca arriba).
+        tabBarIconStyle: { marginTop: spacing.sm },
+        tabBarActiveBackgroundColor: colors.primarySoft,
+        tabBarActiveTintColor: colors.primaryDark,
+        tabBarInactiveTintColor: colors.placeholder,
         tabBarLabelStyle: { fontSize: tabBar.labelSize, fontWeight: "600", marginTop: spacing.xs },
       }}>
       <Tabs.Screen
@@ -51,7 +62,7 @@ export default function TabsLayout() {
             <View style={{ flexDirection: "row" }}>
               <ProHeaderIconButton
                 href="/plan-compras"
-                icon={<IconCart size={headerIcon.size} />}
+                icon={<IconCart size={headerIcon.size} color={headerIcon.color} />}
                 accessibilityLabel="Lista del súper"
               />
               <BotonAjustes />
@@ -69,7 +80,7 @@ export default function TabsLayout() {
             <View style={{ flexDirection: "row" }}>
               <ProHeaderIconButton
                 href="/precios"
-                icon={<IconPrices size={headerIcon.size} />}
+                icon={<IconPrices size={headerIcon.size} color={headerIcon.color} />}
                 accessibilityLabel="Actualizar precios"
               />
               <BotonAjustes />

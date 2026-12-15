@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { IngredientListItem } from "@/contract/ingredients";
 import { IconChevron, IconWarning } from "@/ui/icons";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 
 interface Props {
   ingredient: IngredientListItem;
@@ -45,19 +45,13 @@ const styles = StyleSheet.create({
   card: {
     marginTop: spacing.md,
     padding: spacing.lg,
-    backgroundColor: colors.card,
-    borderRadius: radius.md,
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOpacity: 0.07,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 4,
+    ...card, // borde fino en vez de sombra
   },
   pressed: { opacity: 0.7 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   title: { flex: 1, fontSize: fontSize.itemTitle, fontWeight: "bold", color: colors.textPrimary },
   noPrice: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
-  noPriceText: { fontSize: fontSize.caption, fontWeight: "600", color: colors.warning },
+  noPriceText: { fontSize: fontSize.caption, fontWeight: "600", color: colors.warningDark },
   detail: { fontSize: fontSize.body, color: colors.textPrimary, marginTop: spacing.xs },
   usage: { fontSize: fontSize.caption, color: colors.textSecondary, marginTop: 2 },
 });

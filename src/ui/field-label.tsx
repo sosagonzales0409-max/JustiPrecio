@@ -9,9 +9,10 @@ export function FieldLabel({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   label: {
-    fontSize: fontSize.label,
-    color: colors.textPrimary,
+    fontSize: fontSize.body,
+    fontWeight: "500",
+    color: colors.label,
     marginTop: spacing.lg,
-    marginBottom: spacing.xs,
+    marginBottom: 6,
   },
 });

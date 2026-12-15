@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   stepCounter: {
     fontSize: fontSize.body,
     fontWeight: "bold",
-    color: colors.textSecondary,
+    color: colors.white, // sobre el encabezado azul
     marginRight: spacing.sm,
   },
   footer: {

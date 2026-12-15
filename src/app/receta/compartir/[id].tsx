@@ -22,7 +22,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { IconShare } from "@/ui/icons";
 import { PrimaryButton } from "@/ui/primary-button";
 import { TextField } from "@/ui/text-field";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
 // Ancho en píxeles de la imagen que se manda: nítida en WhatsApp.
@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   link: { fontSize: fontSize.caption, fontWeight: "normal", color: colors.primary },
-  card: { backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.lg, paddingTop: spacing.sm },
+  card: { ...card, padding: spacing.lg, paddingTop: spacing.sm },
   opcion: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: spacing.xs },
   opcionLabel: { flex: 1, fontSize: fontSize.body, color: colors.textPrimary },
   hint: { marginTop: spacing.sm },

@@ -10,7 +10,7 @@ import { requirePro } from "@/features/suscripcion/paywall";
 import { handleCustomerInfo, PRO_ENTITLEMENT_ID } from "@/features/suscripcion/revenuecat";
 import { usePro } from "@/features/suscripcion/use-pro";
 import { ListRow } from "@/ui/list-row";
-import { colors, fontSize, radius, spacing } from "@/ui/theme";
+import { card, colors, fontSize, spacing } from "@/ui/theme";
 import { Toast } from "@/ui/toast";
 
 // Tu suscripción: plan actual, comprar, restaurar, administrar e ID para soporte.
@@ -123,7 +123,7 @@ function SupportIdCard() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg },
-  card: { backgroundColor: colors.card, borderRadius: radius.md },
+  card: { ...card },
   status: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   plan: { fontSize: fontSize.itemTitle, fontWeight: "bold", color: colors.textPrimary },
   detail: { fontSize: fontSize.caption, color: colors.textSecondary },
