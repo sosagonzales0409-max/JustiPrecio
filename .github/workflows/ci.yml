@@ -1,0 +1,39 @@
+# CI: en cada push y en cada pull request a master, revisa lint y tipos y corre
+# las pruebas (motor de cálculo, base de datos y adaptador local).
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Misma zona horaria que los usuarios, no la UTC del servidor.
+      TZ: America/Mexico_City
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npx tsc --noEmit
+
+      - name: Pruebas
+        run: npm test
