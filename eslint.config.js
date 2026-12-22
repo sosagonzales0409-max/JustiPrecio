@@ -7,7 +7,7 @@ module.exports = defineConfig([
   expoConfig,
   eslintPluginPrettierRecommended,
   {
-    ignores: ["dist/*", "drizzle/*"],
+    ignores: ["dist/*", "drizzle/*", "expo-env.d.ts"],
   },
   // R3: el dinero lo calcula BACK. Las pantallas piden a `api`, nunca al motor.
   {
