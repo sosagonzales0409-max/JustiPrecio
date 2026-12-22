@@ -22,11 +22,14 @@ Android: **internal testing on Google Play** · iOS: not published yet
 
 ---
 
-<!--
 ## Screenshots
 
-Recipes · Result · Share card · Shopping list (pending: they will be added with the final icon)
--->
+<p align="center">
+  <img src="docs/screenshots/recetas.png" width="23%" alt="Recipe list with cost and price" />
+  <img src="docs/screenshots/pastel.png" width="23%" alt="Result: suggested price, cost breakdown and profit" />
+  <img src="docs/screenshots/compartir.png" width="23%" alt="Share card with product photo and price" />
+  <img src="docs/screenshots/super.png" width="23%" alt="Shopping list (Pro)" />
+</p>
 
 > The app UI is in Spanish: it was built for home bakers in Mexico, priced in Mexican pesos (MXN).
 

@@ -22,11 +22,14 @@ Android: **prueba interna en Google Play** · iOS: aún no se publica
 
 ---
 
-<!--
 ## Capturas
 
-Recetas · Resultado · Ficha para compartir · Lista del súper (pendientes: se agregan con el ícono final)
--->
+<p align="center">
+  <img src="docs/screenshots/recetas.png" width="23%" alt="Lista de recetas con costo y precio" />
+  <img src="docs/screenshots/pastel.png" width="23%" alt="Resultado: precio sugerido, desglose y ganancia" />
+  <img src="docs/screenshots/compartir.png" width="23%" alt="Ficha para compartir con foto y precio" />
+  <img src="docs/screenshots/super.png" width="23%" alt="Lista del súper (Pro)" />
+</p>
 
 ## El problema
 
