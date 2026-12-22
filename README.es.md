@@ -8,6 +8,7 @@
 
 [English](README.md) · **Español**
 
+[![CI](https://github.com/sosagonzales0409-max/JustiPrecio/actions/workflows/ci.yml/badge.svg)](https://github.com/sosagonzales0409-max/JustiPrecio/actions/workflows/ci.yml)
 ![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
 ![Expo SDK 57](https://img.shields.io/badge/Expo_SDK-57-000020?logo=expo&logoColor=white)
 ![React Native 0.86](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)
@@ -16,7 +17,7 @@
 ![Sin internet](https://img.shields.io/badge/sin_internet-✓-2F6FDB)
 ![Licencia](https://img.shields.io/badge/licencia-propietaria-lightgrey)
 
-Android: **prueba interna en Google Play** · iOS: aún no se publica
+Android: **[disponible en Google Play](https://play.google.com/store/apps/details?id=com.justiprecio.app)** · iOS: aún no se publica
 
 </div>
 
@@ -109,6 +110,7 @@ La lista completa de reglas y decisiones que citan los comentarios del código (
 - **125 pruebas** con Vitest, incluidas pruebas con respuesta conocida del motor: cada tramo de redondeo y sus límites exactos ($49.99, $50.00, $499.99, $500.00), el ejemplo completo del pastel, precios faltantes y líneas de paquete completo.
 - **Las pruebas de base de datos y del adaptador corren SQL real**: `expo-sqlite` no corre en Node, así que usan una base `better-sqlite3` en memoria con las mismas migraciones de `drizzle/`.
 - TypeScript estricto y ESLint + Prettier.
+- Lint, tipos y pruebas corren en cada push con [GitHub Actions](.github/workflows/ci.yml).
 
 ## Estructura
 

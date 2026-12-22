@@ -8,6 +8,7 @@
 
 **English** · [Español](README.es.md)
 
+[![CI](https://github.com/sosagonzales0409-max/JustiPrecio/actions/workflows/ci.yml/badge.svg)](https://github.com/sosagonzales0409-max/JustiPrecio/actions/workflows/ci.yml)
 ![Android](https://img.shields.io/badge/Android-3DDC84?logo=android&logoColor=white)
 ![Expo SDK 57](https://img.shields.io/badge/Expo_SDK-57-000020?logo=expo&logoColor=white)
 ![React Native 0.86](https://img.shields.io/badge/React_Native-0.86-61DAFB?logo=react&logoColor=black)
@@ -16,7 +17,7 @@
 ![Offline-first](https://img.shields.io/badge/offline--first-✓-2F6FDB)
 ![License](https://img.shields.io/badge/license-proprietary-lightgrey)
 
-Android: **internal testing on Google Play** · iOS: not published yet
+Android: **[available on Google Play](https://play.google.com/store/apps/details?id=com.justiprecio.app)** · iOS: not published yet
 
 </div>
 
@@ -111,6 +112,7 @@ The full list of rules and decisions cited in code comments (`R3`, `D29`, `§6.1
 - **125 tests** with Vitest, including known-answer tests for the pricing engine: every rounding tier and its exact boundaries ($49.99, $50.00, $499.99, $500.00), the full cake example, missing prices and whole-package lines.
 - **Database and adapter tests run on real SQL**: `expo-sqlite` doesn't run in Node, so tests use an in-memory `better-sqlite3` database with the same migrations from `drizzle/`.
 - Strict TypeScript and ESLint + Prettier.
+- Lint, type check and tests run on every push with [GitHub Actions](.github/workflows/ci.yml).
 
 ## Project structure
 
