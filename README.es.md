@@ -136,7 +136,8 @@ Los identificadores mezclan inglés (API y contrato: `listRecipes`, `RecipeDraft
 Requisitos: Node 22+, Android Studio con un emulador o un teléfono. La app usa módulos nativos (RevenueCat, SQLite), así que necesita un **development build**, no Expo Go.
 
 ```sh
-npm install
+npm ci --ignore-scripts   # evita compilar better-sqlite3 (ya trae sus binarios)
+npx patch-package         # aplica patches/
 npm run android        # compila e instala el development build
 npx expo start         # servidor de desarrollo para las siguientes sesiones
 ```

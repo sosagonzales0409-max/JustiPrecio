@@ -27,7 +27,8 @@ jobs:
           cache: npm
 
       - name: Instalar dependencias
-        run: npm ci
+        # Sin scripts: npm intentaría compilar better-sqlite3, que ya trae sus binarios.
+        run: npm ci --ignore-scripts && npx patch-package
 
       - name: Lint
         run: npm run lint
